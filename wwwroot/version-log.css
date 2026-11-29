@@ -1,0 +1,56 @@
+#version-log{width:min(100% - 24px,54rem);max-height:85dvh;padding:0;border:1px solid var(--line);border-radius:8px;background:#fff;color:inherit;overflow:hidden}
+#version-log[open]{display:flex;flex-direction:column}
+#version-log.is-resized{position:fixed;inset:auto;margin:0;max-height:none}
+#version-log::backdrop{background:rgb(18 37 41 / 42%)}
+#version-log .panel-heading{flex:none;position:static}
+#version-log .version-log-body{container:version-history/inline-size;flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;padding:14px 16px 24px}
+#version-log .version-log-resize{display:none;position:absolute;inset:0;pointer-events:none;z-index:3}
+@media(any-pointer:fine){
+  #version-log [data-move-dialog]{cursor:grab;user-select:none}
+  #version-log.is-moving,#version-log.is-moving [data-move-dialog]{cursor:grabbing}
+  #version-log .version-log-resize{display:block}
+}
+#version-log .version-log-resize span{position:absolute;pointer-events:auto;touch-action:none;user-select:none}
+#version-log .version-log-resize :is([data-resize-edge=n],[data-resize-edge=s]){inset-inline:16px;height:7px;cursor:ns-resize}
+#version-log .version-log-resize :is([data-resize-edge=e],[data-resize-edge=w]){inset-block:16px;width:7px;cursor:ew-resize}
+#version-log .version-log-resize :is([data-resize-edge=nw],[data-resize-edge=ne],[data-resize-edge=sw],[data-resize-edge=se]){width:16px;height:16px}
+#version-log .version-log-resize :is([data-resize-edge=n],[data-resize-edge=nw],[data-resize-edge=ne]){top:0}
+#version-log .version-log-resize :is([data-resize-edge=e],[data-resize-edge=ne],[data-resize-edge=se]){right:0}
+#version-log .version-log-resize :is([data-resize-edge=s],[data-resize-edge=sw],[data-resize-edge=se]){bottom:0}
+#version-log .version-log-resize :is([data-resize-edge=w],[data-resize-edge=nw],[data-resize-edge=sw]){left:0}
+#version-log .version-log-resize :is([data-resize-edge=nw],[data-resize-edge=se]){cursor:nwse-resize}
+#version-log .version-log-resize :is([data-resize-edge=ne],[data-resize-edge=sw]){cursor:nesw-resize}
+#version-log .version-log-resize [data-resize-edge=se]{display:grid;place-items:center;width:21px;height:21px;background:#f2f7f6;color:var(--muted)}
+#version-log .version-log-resize [data-resize-edge=se] svg{width:13px;height:13px}
+#version-log-status{font-weight:700;color:#06565e}
+#version-source-lines{margin-top:4px;color:var(--muted);font-size:12px}
+#version-log .version-log-body h3{margin:16px 0 8px;font-size:14px}
+#version-log .version-table{width:100%;table-layout:fixed;text-align:left;white-space:normal}
+#version-log .version-table :is(th,td){position:static;text-align:left;vertical-align:top;overflow-wrap:anywhere}
+#version-log .version-table th[scope=row]{background:#fff;color:inherit;font-size:inherit}
+#version-log .version-table :is(code,small){display:block;color:var(--muted);font-size:11px;font-weight:400}
+#version-log .version-table time{white-space:nowrap}
+#version-log .version-id{width:9rem}
+#version-log .version-date{width:7rem}
+#version-log .version-table ul{margin:0;padding-inline-start:16px}
+#version-log .version-table li+li{margin-top:4px}
+#version-log .version-source{margin-top:14px;border-bottom:1px solid var(--line)}
+#version-log .version-source summary{cursor:pointer;font-weight:650;padding:8px 0}
+#version-revisions-empty{padding:8px 0;color:var(--muted)}
+@media(max-width:590px){
+  #version-log .version-log-body{padding-inline:10px}
+}
+@container version-history (max-width:500px){
+  #version-log .version-table{font-size:12px}
+  #version-log .version-table :is(th,td){padding:7px 5px}
+  #version-log :is(.version-table,.version-table thead,.version-table tbody){display:block}
+  #version-log .version-table tr{display:grid;grid-template-columns:minmax(0,1fr) max-content;border-bottom:1px solid var(--line)}
+  #version-log .version-table colgroup{display:none}
+  #version-log .version-table :is(th,td){border:0}
+  #version-log .version-table :is(th,td):nth-child(2){text-align:right}
+  #version-log .version-table th[scope=col]:last-child{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%)}
+  #version-log .version-table td:last-child{grid-column:1 / -1;padding-top:0}
+  #version-log .version-table th[scope=row] :is(code,small){display:inline;margin-inline-start:6px}
+  #version-log #version-revisions th[scope=row] code{margin-inline-start:0}
+}
+@media print{#version-log{display:none!important}}

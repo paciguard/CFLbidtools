@@ -55,13 +55,11 @@ export function fillReport(container, pump, duty, report, details) {
     ['Performance', [
       ['Speed criteria', duty.rpm != null ? 'Fixed speed' : duty.poles != null ? duty.poles + ' poles' : null],
       ['Speed, rated', format(pump.rpm, 'rpm')], ['Hydraulic group', pump.group],
-      ['Catalog stage range at rated speed', pump.stageLimits && (pump.stageLimits.minimum === pump.stageLimits.maximum
-        ? pump.stageLimits.minimum : pump.stageLimits.minimum + '–' + pump.stageLimits.maximum)],
       ['Clearance', pump.clearance],
       ['Impeller diameter, rated', format(pump.diameter, 'mm')],
       ['Impeller diameter, maximum', format(pump.maxDiameter, 'mm')],
       ['Impeller diameter, minimum', format(pump.minDiameter, 'mm')],
-      [pump.ratingOverride?.efficiency != null ? 'Efficiency (manual)' : 'Efficiency', format(pump.efficiency, '%')],
+      [pump.ratingOverride?.efficiency != null ? 'Efficiency (manual)' : pump.trimPerformanceEstimated ? 'Efficiency (est.)' : 'Efficiency', format(pump.efficiency, '%')],
       [pump.ratingOverride?.npshr != null ? 'NPSH required (manual)' :
         pump.npshrSource === 'affinity-estimated' ? 'NPSH required (affinity est.)' :
         pump.sourceRpm || report.viscosityCst > 1 ? 'NPSH required (est.)' : 'NPSH required', format(pump.npshr, 'm')],
@@ -77,9 +75,8 @@ export function fillReport(container, pump, duty, report, details) {
       ['Head ratio, rated / max', format(report.headRatio, '%')],
       [report.mixedStages && report.viscosityFactors ? 'Cq / Ch / Ce (main) / Cn (inlet)' : 'Cq / Ch / Ce / Cn',
         report.viscosityFactors?.map(value => value.toFixed(3)).join(' / ')],
-      ['Selection status', pump.sharedHydraulicApiType ? 'Shared ' + pump.sharedHydraulicApiType + '; verify with vendor' :
-        pump.ratingOverride ? 'Manual rating; verify values' : pump.sourceRpm ? 'Verify trim and NPSHr' :
-        report.viscosityCst > 1 ? 'HI estimate; verify NPSH' : null], ['Orientation', pump.orientation]
+      [pump.impellerArrangement ? 'Orientation / arrangement' : 'Orientation',
+        [pump.orientation, pump.impellerArrangement].filter(Boolean).join(' / ')]
     ]]
   ]), column([
     ['Liquid', [
@@ -97,7 +94,8 @@ export function fillReport(container, pump, duty, report, details) {
     ['Driver & Power Data', [
       ['Driver sizing specification', hasMotor ? 'Rated shaft power' : null],
       ['Margin over specification', hasMotor ? format(report.motorMargin, '%') : null], ['Service factor'],
-      ['Power, hydraulic', format(report.hydraulicPower, 'kW')], ['Shaft power, rated', format(pump.power, 'kW')],
+      ['Power, hydraulic', format(report.hydraulicPower, 'kW')],
+      [pump.trimPerformanceEstimated && pump.ratingOverride?.efficiency == null ? 'Shaft power, rated (est.)' : 'Shaft power, rated', format(pump.power, 'kW')],
       ['Power, max, rated diameter', format(report.peakPower, 'kW')],
       ['Minimum recommended motor', format(pump.motorKw, 'kW')], ['Safety power']
     ]]

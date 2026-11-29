@@ -1,24 +1,90 @@
 <Project>
   <PropertyGroup>
     <_CflRoot>$(MSBuildThisFileDirectory)..</_CflRoot>
+    <!-- Git revisions and line-count inputs span more than the application project's own files. -->
+    <DisableFastUpToDateCheck>true</DisableFastUpToDateCheck>
   </PropertyGroup>
   <ItemGroup>
     <EmbeddedResource Include="$(_CflRoot)/CHANGELOG.md" LogicalName="CflWorkbench.Changelog" />
     <AssemblyMetadata Include="CflBuildNumber" Value="$(CflBuildNumber)" />
   </ItemGroup>
+  <UsingTask TaskName="CflCountSourceLines" TaskFactory="RoslynCodeTaskFactory"
+             AssemblyFile="$(MSBuildToolsPath)/Microsoft.Build.Tasks.Core.dll">
+    <ParameterGroup>
+      <Files ParameterType="Microsoft.Build.Framework.ITaskItem[]" Required="true" />
+      <AppLines ParameterType="System.Int32" Output="true" />
+      <ProjectLines ParameterType="System.Int32" Output="true" />
+    </ParameterGroup>
+    <Task>
+      <Using Namespace="System.IO" />
+      <Using Namespace="System.Linq" />
+      <Code Type="Fragment" Language="cs"><![CDATA[
+        foreach (var file in Files)
+        {
+            var extension = file.GetMetadata("Extension").ToLowerInvariant();
+            bool runtime = extension == ".cs" || extension == ".js" || extension == ".html" || extension == ".css";
+            if (!runtime && !new[] { ".cjs", ".mjs", ".py", ".ps1", ".iss", ".csproj", ".props", ".targets", ".sln" }.Contains(extension))
+                continue;
+            int count = File.ReadLines(file.GetMetadata("FullPath")).Count();
+            ProjectLines += count;
+            var folder = file.GetMetadata("RecursiveDir").Replace('\\', '/');
+            if (runtime && !folder.StartsWith("deploy/OfflineCheck/", StringComparison.OrdinalIgnoreCase) &&
+                !folder.StartsWith("deploy/Pump3D/", StringComparison.OrdinalIgnoreCase) &&
+                !folder.StartsWith("scripts/", StringComparison.OrdinalIgnoreCase))
+                AppLines += count;
+        }
+      ]]></Code>
+    </Task>
+  </UsingTask>
+  <Target Name="RecordCflSourceLines" BeforeTargets="GetAssemblyAttributes"
+          Condition="'$(DesignTimeBuild)' != 'true'">
+    <ItemGroup>
+      <_CflSourceFiles Include="$(_CflRoot)/**/*"
+          Exclude="$(_CflRoot)/artifacts/**;$(_CflRoot)/**/bin/**;$(_CflRoot)/**/obj/**;$(_CflRoot)/**/node_modules/**;$(_CflRoot)/.git/**;$(_CflRoot)/.vs/**;$(_CflRoot)/**/wwwroot/vendor/**;$(_CflRoot)/wwwroot/lucide.min.js" />
+    </ItemGroup>
+    <CflCountSourceLines Files="@(_CflSourceFiles)">
+      <Output TaskParameter="AppLines" PropertyName="_CflAppLines" />
+      <Output TaskParameter="ProjectLines" PropertyName="_CflProjectLines" />
+    </CflCountSourceLines>
+    <ItemGroup>
+      <AssemblyMetadata Include="CflAppLines" Value="$(_CflAppLines)" />
+      <AssemblyMetadata Include="CflProjectLines" Value="$(_CflProjectLines)" />
+    </ItemGroup>
+  </Target>
+  <UsingTask TaskName="CflStoreRevisionSnapshot" TaskFactory="RoslynCodeTaskFactory"
+             AssemblyFile="$(MSBuildToolsPath)/Microsoft.Build.Tasks.Core.dll">
+    <ParameterGroup>
+      <Destination ParameterType="System.String" Required="true" />
+      <Candidate ParameterType="System.String" />
+    </ParameterGroup>
+    <Task>
+      <Using Namespace="System.IO" />
+      <Using Namespace="System.Linq" />
+      <Code Type="Fragment" Language="cs"><![CDATA[
+        var bytes = string.IsNullOrEmpty(Candidate) ? Array.Empty<byte>() : File.ReadAllBytes(Candidate);
+        if (!File.Exists(Destination) || !File.ReadAllBytes(Destination).SequenceEqual(bytes))
+            File.WriteAllBytes(Destination, bytes);
+      ]]></Code>
+    </Task>
+  </UsingTask>
   <Target Name="EmbedCflRevisions" BeforeTargets="AssignTargetPaths"
           Condition="'$(DesignTimeBuild)' != 'true'">
     <PropertyGroup>
-      <_CflRevisions>$(IntermediateOutputPath)cfl-revisions.txt</_CflRevisions>
+      <_CflRevisions>$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', '$(IntermediateOutputPath)cfl-revisions.txt'))</_CflRevisions>
     </PropertyGroup>
     <MakeDir Directories="$(IntermediateOutputPath)" />
     <Exec WorkingDirectory="$(_CflRoot)"
-          Command="git log --first-parent --oneline --abbrev=10 --no-color --no-decorate --no-notes --encoding=UTF-8 -n 60 -- . &gt; &quot;$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', '$(_CflRevisions)'))&quot; 2&gt;&amp;1"
+          Command="git log --full-history --format=reference --date=short --abbrev=10 --no-color --no-decorate --no-notes --encoding=UTF-8 -- . &gt; &quot;$(_CflRevisions).tmp&quot; 2&gt;&amp;1"
           IgnoreExitCode="true">
       <Output TaskParameter="ExitCode" PropertyName="_CflGitExitCode" />
     </Exec>
-    <ItemGroup Condition="'$(_CflGitExitCode)' == '0'">
+    <CflStoreRevisionSnapshot Destination="$(_CflRevisions)" Candidate="$(_CflRevisions).tmp"
+                              Condition="'$(_CflGitExitCode)' == '0'" />
+    <CflStoreRevisionSnapshot Destination="$(_CflRevisions)" Condition="'$(_CflGitExitCode)' != '0'" />
+    <Delete Files="$(_CflRevisions).tmp" />
+    <ItemGroup>
       <EmbeddedResource Include="$(_CflRevisions)" LogicalName="CflWorkbench.Revisions" />
+      <FileWrites Include="$(_CflRevisions)" />
     </ItemGroup>
   </Target>
 </Project>

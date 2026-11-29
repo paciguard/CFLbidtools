@@ -11,8 +11,15 @@ using ZTools.Offline;
 public sealed record PumpRequest(double Flow, double Head, double Density = 1000, int Hz = 50,
     int? Rpm = null, int? Poles = null, double? Npsha = null, double? Temperature = null,
     string? Family = null, string? ApiType = null, double? ViscosityCp = null, string? XSubtype = null,
-    int? Stages = null, string? Clearance = null)
+    int? Stages = null, string? Clearance = null, string? FirstStageSuction = null)
 {
+    internal bool RequiresDoubleSuctionFirstStage() => FirstStageSuction?.Trim().ToUpperInvariant() switch
+    {
+        null or "" or "SINGLE" => false,
+        "DOUBLE" => true,
+        _ => throw new ArgumentException("首级吸入型式必须为单吸或双吸。")
+    };
+
     internal HydcalcClearance? RequestedClearance()
     {
         if (Stages is <= 0) throw new ArgumentException("级数必须为正整数。");
@@ -54,9 +61,12 @@ public sealed record PumpHit(int Index, string Family, string Size, string ApiTy
     string Orientation, string OriginalCurve, string Series, string? XSubtype = null,
     int? SourceRpm = null, bool InterpolatedTrim = false, string? NpshrSource = null, int? SourcePage = null,
     StageRange? StageLimits = null, string? Clearance = null, PumpRatingOverride? RatingOverride = null,
-    string? SharedHydraulicApiType = null)
+    string? SharedHydraulicApiType = null, string? FirstStageCurve = null, string? LaterStageCurve = null,
+    double? FirstStageDiameterMm = null)
 {
     public string ModelSeries => XSubtype ?? Series;
+    public bool TrimPerformanceEstimated => NpshrSource == PdfTrimCurves.LoTrimEstimatedNpshr;
+    public string? ImpellerArrangement => ApiType == "BB5" && Family == "GSG" ? "In-line only" : null;
 }
 
 internal sealed record CurveLibraryEntry(string Id, string Family, string Series, bool AvailableForSelection,
@@ -141,7 +151,7 @@ public sealed class PumpWorkbench
                 PumpFamilyPolicy.DisplaySeries(curve.Family, curve.AvailableForSelection ? curve.Series : curve.Family, curve),
                 curve.AvailableForSelection, curve.Size, curve.Name, curve.CurveNumber, curve.OriginalCurveNumber,
                 curve.Rpm, curve.Name == "K50551" ? aReference.MinDiameter : curve.MinDiameterMm,
-                curve.MaxDiameterMm, curve.Points.Count, curve.Issues,
+                curve.MaxDiameterMm, curve.Points.Count, NativeCurveNotes(curve),
                 curve.Name == "K50551" ? aSource : null, curve.Name == "K50551" ? ahlstar.SourceFile : null,
                 curve.Name == "K50551" ? aReference.Impellers.Select(i => i.DiameterMm).ToArray() : null,
                 HydcalcClearances.Label(curve.Clearance)))
@@ -171,8 +181,11 @@ public sealed class PumpWorkbench
                 var diameters = source.DiametersMm;
                 var series = string.Join(" / ", source.ApplicableSeries);
                 var notes = source.SelectionBlockers.Concat(source.Notes);
-                if (source.ApplicableSeries.Contains("XMR"))
-                    notes = notes.Append("XMR (BB5): shared BB4 hydraulics for preliminary selection.");
+                if (source.SupportsTrimEstimates)
+                    notes = notes.Where(note => note != RegisteredMultistageCatalog.FullTrimSourceNote)
+                        .Append("Identical stages at published RPM; reduced-impeller ratings are estimates.")
+                        .Append("Mixed-stage use requires a confirmed native MC/MD/GSG first-stage pairing.")
+                        .Append("XMR (BB5): in-line only.");
                 return new CurveLibraryEntry(source.CurveNumber, source.ApiType == "BB3" ? "SCSK" : series, series,
                     source.AvailableForSelection, source.Size, source.SourceModel, source.CurveNumber, source.OriginalCurveNumber,
                     source.Rpm, diameters.Length == 0 ? null : diameters[0], diameters.Length == 0 ? null : diameters[^1],
@@ -191,6 +204,14 @@ public sealed class PumpWorkbench
             families = all.SelectMany(curve => curve.Series.Split(" / ", StringSplitOptions.None)).Distinct().Order(),
             records = curves.Skip((page - 1) * 30).Take(30)
         };
+    }
+
+    private static IReadOnlyList<string> NativeCurveNotes(HydcalcCurve curve)
+    {
+        IEnumerable<string> notes = curve.Issues;
+        if (curve.IsFirstStageOnly) notes = notes.Append("First stage only; use the catalog-linked later stages.");
+        if (curve.Family == "GSG") notes = notes.Append("GSG (BB5): in-line only.");
+        return notes.ToArray();
     }
 
     public PumpHit[] Search(PumpRequest duty)
@@ -522,15 +543,19 @@ public sealed class PumpWorkbench
         var minimum = item.PdfReference?.MinDiameter ?? item.Curve.MinDiameterMm!.Value;
         var maximum = item.PdfReference?.MaxDiameter ?? item.Curve.MaxDiameterMm!.Value;
         if (item.SuctionCurve != null)
-            minimum = Math.Max(minimum, item.SuctionCurve.MinDiameterMm!.Value / item.SuctionCurve.MaxDiameterMm!.Value * maximum);
+            minimum = HydcalcSizing.MinimumTrimRatio(item.Curve, item.SuctionCurve, item.FirstStageTrimRatio) * maximum;
+        var suction = item.SuctionCurve is HydcalcCurve inlet ? (inlet.IsDoubleSuction ? "Double" : "Single") :
+            series == "MSD2" ? "Double" : PumpFamilyPolicy.GetSuctionLabel(family);
         return new PumpHit(index, family, item.Property.Field(1), PumpFamilyPolicy.GetApiTypeLabel(family),
-            series == "MSD2" ? "Double" : PumpFamilyPolicy.GetSuctionLabel(family), item.FlowType, item.HydraulicGroup,
+            suction, item.FlowType, item.HydraulicGroup,
             item.HydraulicLabel, item.Stages, item.Rpm, minimum, item.DiameterRatio * maximum,
             maximum, item.Head, efficiency, item.Npshr, power, motor,
             item.Property.Field(9), item.OriginalHydraulicLabel, series, subtype,
             item.PdfReference?.Rpm, item.PdfReference?.IsPublishedDiameter(item.DiameterRatio * maximum) == false,
             item.NpshrSource, item.PdfReference is { Page: > 0 } reference ? reference.Page : null, item.StageLimits,
-            HydcalcClearances.Label(item.Curve.Clearance), SharedHydraulicApiType: item.PdfReference?.SharedHydraulicApiType);
+            HydcalcClearances.Label(item.Curve.Clearance), SharedHydraulicApiType: item.PdfReference?.SharedHydraulicApiType,
+            FirstStageCurve: item.SuctionCurve?.CurveNumber, LaterStageCurve: item.SuctionCurve == null ? null : item.Curve.CurveNumber,
+            FirstStageDiameterMm: item.FirstStageDiameterMm);
     }
 
     private static double? MotorRating(double power, int rpm, int hz)
@@ -569,6 +594,7 @@ public sealed class PumpWorkbench
     private static List<HydcalcSelection> Find(PumpRequest duty, out string? subtype)
     {
         subtype = ResolveXSubtype(duty);
+        bool requireDoubleFirstStage = duty.RequiresDoubleSuctionFirstStage();
         if (duty.Poles is int poles && !HydcalcSizing.Speeds.ContainsKey(Tuple.Create(duty.Hz, poles)))
             throw new ArgumentException("Choose a supported pole count.");
         double viscosity = duty.KinematicViscosity();
@@ -590,7 +616,11 @@ public sealed class PumpWorkbench
         {
             var family = item.Property.Field(0);
             var series = SelectionSeries(item);
-            return SeriesEnabled(family, series) && item.Curve.AvailableForSelection &&
+            bool bb4OrBb5 = PumpFamilyPolicy.GetApiTypeLabel(family) is "BB4" or "BB5";
+            bool suctionMatches = bb4OrBb5
+                ? !item.Curve.IsDoubleSuction && (item.SuctionCurve?.IsDoubleSuction == true) == requireDoubleFirstStage
+                : !requireDoubleFirstStage;
+            return suctionMatches && SeriesEnabled(family, series) && item.Curve.AvailableForSelection &&
                 item.SuctionCurve?.AvailableForSelection != false && PumpFamilyPolicy.MatchesApiType(family, duty.ApiType) &&
                 MatchesSeries(duty.Family, family, series);
         }).OrderByDescending(Efficiency).ThenBy(item => item.Property.Field(0)).ThenBy(item => item.Property.Field(1)).ToList();

@@ -9,6 +9,8 @@
   <link rel="apple-touch-icon" href="/icon-192.png">
   <link rel="manifest" href="/app.webmanifest">
   <link rel="stylesheet" href="/workbench.css">
+  <link rel="stylesheet" href="/version-log.css">
+  <link rel="stylesheet" href="/pump-model.css">
   <script src="/mobile-offline.js" defer></script>
   <script type="module" src="/workbench.js"></script>
   <script type="module" src="/version-log.js"></script>
@@ -22,6 +24,7 @@
     <nav aria-label="工作模块">
       <a href="#pumps" data-view="pumps" aria-current="page"><i data-lucide="activity"></i> 泵选型</a>
       <a href="#catalog" data-view="catalog"><i data-lucide="database"></i> 曲线库</a>
+      <a href="#models" data-view="models"><i data-lucide="box"></i> 三维模型</a>
       <a href="#submissions" data-view="submissions"><i data-lucide="files"></i> 提交资料</a>
     </nav>
     <div class="masthead-actions">
@@ -31,18 +34,37 @@
     </div>
   </header>
   <dialog id="version-log" aria-labelledby="version-log-title">
-    <div class="panel-heading">
+    <div class="panel-heading" data-move-dialog>
       <h2 id="version-log-title">版本记录</h2>
       <form method="dialog"><button autofocus>关闭</button></form>
     </div>
     <div class="version-log-body">
       <p id="version-log-status" role="status"></p>
       <div id="version-log-content" hidden>
-        <h3>更新说明</h3>
-        <div id="version-notes"></div>
-        <h3>源代码修订</h3>
-        <pre id="version-revisions"></pre>
+        <p id="version-source-lines" hidden></p>
+        <h3 id="version-notes-title">版本历史</h3>
+        <table class="version-table" role="table" aria-labelledby="version-notes-title">
+          <colgroup><col class="version-id"><col class="version-date"><col></colgroup>
+          <thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col">版本 / 构建</th><th role="columnheader" scope="col">日期</th><th role="columnheader" scope="col">更新内容</th></tr></thead>
+          <tbody role="rowgroup" id="version-notes"></tbody>
+        </table>
+        <details class="version-source">
+          <summary id="version-revisions-title">源代码修订</summary>
+          <p id="version-revisions-empty" hidden>此构建未包含 Git 修订记录。</p>
+          <table class="version-table" role="table" id="version-revision-table" aria-labelledby="version-revisions-title">
+            <colgroup><col class="version-id"><col class="version-date"><col></colgroup>
+            <thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col">修订</th><th role="columnheader" scope="col">日期</th><th role="columnheader" scope="col">提交说明</th></tr></thead>
+            <tbody role="rowgroup" id="version-revisions"></tbody>
+          </table>
+        </details>
       </div>
+    </div>
+    <div class="version-log-resize" aria-hidden="true">
+      <span data-resize-edge="n"></span><span data-resize-edge="e"></span>
+      <span data-resize-edge="s"></span><span data-resize-edge="w"></span>
+      <span data-resize-edge="nw"></span><span data-resize-edge="ne"></span>
+      <span data-resize-edge="sw"></span>
+      <span data-resize-edge="se" title="调整窗口大小"><i data-lucide="arrow-down-right"></i></span>
     </div>
   </dialog>
   <main id="pumps" class="surface">
@@ -85,6 +107,9 @@
         <label>API 610 分类 <select name="apiType" disabled><option value="">全部分类</option></select></label>
         <label>级数 <input name="stages" type="number" min="1" step="1" placeholder="按目录"></label>
         <label>间隙类型 <select name="clearance"><option value="">不限</option><option value="Standard">Standard</option><option value="API">API</option><option value="Hot">Hot</option></select></label>
+        <label id="first-stage-suction-label" hidden>首级吸入型式（BB4 / BB5）
+          <select name="firstStageSuction" disabled><option value="">单吸（默认）</option><option value="Double">双吸</option></select>
+        </label>
         <button class="primary" id="search-pumps" type="submit" disabled><i data-lucide="search"></i> 开始选型</button>
       </form>
       <div class="notice connection-notice" id="pump-connection" hidden>
@@ -122,9 +147,15 @@
           <strong>Pump Performance Curve / 泵性能曲线</strong>
         </div>
         <div class="panel-heading detail-heading">
-          <div><h2 id="selection-title">性能曲线</h2><p id="selection-subtitle"></p><p id="selection-original" hidden></p></div>
+          <div>
+            <h2 id="selection-title">性能曲线</h2>
+            <p id="selection-subtitle"></p>
+            <p id="selection-original" hidden></p>
+            <p id="selection-status" hidden></p>
+          </div>
           <div class="tools">
             <button id="confirm-pump" class="primary" type="button" title="保存到正在编辑的设备项" disabled><i data-lucide="check"></i> <span>确认选型</span></button>
+            <button id="open-pump-model" type="button" hidden title="查看对应尺寸的参考装配"><i data-lucide="box"></i> 三维</button>
             <button id="export-curve" type="button" disabled><i data-lucide="download"></i> 导出 PDF</button>
             <button class="icon-button" id="print" title="打印 / 保存 PDF" aria-label="打印 / 保存 PDF" disabled><i data-lucide="printer"></i></button>
           </div>
@@ -152,6 +183,48 @@
       <table><thead><tr><th>系列</th><th>型号</th><th>新曲线编号</th><th>原曲线编号</th><th>rpm</th><th>叶轮范围 mm</th><th>曲线数据点</th><th>来源说明</th></tr></thead><tbody id="catalog-results"></tbody></table>
     </div>
     <div class="pager"><button id="previous" title="上一页" aria-label="上一页"><i data-lucide="chevron-left"></i></button><span id="catalog-page" role="status"></span><button id="next" title="下一页" aria-label="下一页"><i data-lucide="chevron-right"></i></button></div>
+  </main>
+  <main id="models" hidden aria-labelledby="models-title">
+    <div class="model-toolbar">
+      <h1 id="models-title">三维模型</h1>
+      <label class="model-scope">模型类别<select id="model-scope" disabled></select></label>
+      <label class="model-pump">型号 / 组件<select id="model-pump" disabled></select></label>
+      <label class="model-config">配置 / 零件<select id="model-config" disabled></select></label>
+      <label class="model-explode">爆炸视图<input id="model-explode" type="range" min="0" max="100" value="0" disabled></label>
+      <div class="model-views" role="group" aria-label="模型视角">
+        <button id="model-front" type="button" class="icon-button" aria-label="正视图" title="正视图" disabled><i data-lucide="square"></i></button>
+        <button id="model-side" type="button" class="icon-button" aria-label="侧视图" title="侧视图" disabled><i data-lucide="panel-right"></i></button>
+        <button id="model-fit" type="button" class="icon-button" aria-label="重置视角" title="重置视角" disabled><i data-lucide="maximize"></i></button>
+      </div>
+    </div>
+    <div class="model-layout">
+      <section class="model-viewport" aria-label="三维装配">
+        <canvas id="model-canvas" aria-label="泵装配三维视图"></canvas>
+        <p class="model-status" id="model-status" role="status">正在加载三维模型…</p>
+        <button class="model-retry" id="model-retry" type="button" hidden><i data-lucide="refresh-cw"></i> 重试</button>
+        <p class="model-footnote" id="model-footnote" hidden></p>
+      </section>
+      <aside class="model-sidebar" aria-labelledby="model-parts-title">
+        <div class="model-sidebar-heading">
+          <h2 id="model-parts-title">装配零件</h2>
+          <output id="model-part-count"></output>
+          <button id="model-show-all" class="icon-button" type="button" aria-label="显示全部零件" title="显示全部零件" disabled><i data-lucide="eye"></i></button>
+        </div>
+        <p class="model-selection-context" id="model-selection-context" hidden></p>
+        <dl class="model-identity" id="model-identity" hidden>
+          <dt>机械密封</dt><dd id="model-seal"></dd>
+          <dt>暖泵排液</dt><dd id="model-drain"></dd>
+        </dl>
+        <dl class="model-identity" id="model-component-identity" hidden>
+          <dt>型号</dt><dd id="model-designation"></dd>
+          <dt>图号</dt><dd id="model-drawing"></dd>
+        </dl>
+        <div id="model-parts"></div>
+        <div class="model-part-info" id="model-part-info" aria-live="polite" hidden>
+          <strong id="model-part-name"></strong><small id="model-part-source"></small>
+        </div>
+      </aside>
+    </div>
   </main>
   <main id="submissions" class="surface documents" hidden>
     <iframe id="submission-frame" title="提交文件工作台"></iframe>

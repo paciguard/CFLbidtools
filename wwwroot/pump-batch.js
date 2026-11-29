@@ -8,9 +8,18 @@ const sameRating = (pump, previous) => ['efficiency', 'npshr']
   .every(field => (pump.ratingOverride?.[field] ?? null) === (previous.ratingOverride?.[field] ?? null));
 const pumpName = pump => (pump.modelSeries ?? pump.series ?? pump.family) + ' ' + pump.size;
 
-export function mountBatch({ readItem, readSelection, openItem, search, isConnectionError, importFile, exportItems, transfer }) {
+export function mountBatch({ readItem, readSelection, openItem, search, isConnectionError, importFile, exportItems, transfer, supportsFirstStageSuction }) {
   let items = [];
   try { items = JSON.parse(sessionStorage.getItem(key) || '[]'); } catch {}
+  const suctionPolicy = key + '.firstStageSuction';
+  if (supportsFirstStageSuction && !sessionStorage.getItem(suctionPolicy)) {
+    // Old result indices can point to a different curve after double-suction results are filtered out.
+    for (const item of items) {
+      if (item.pump && supportsFirstStageSuction(item.duty))
+        Object.assign(item, { pump: null, confirmed: false, error: '首级吸入规则已更新，请重新选型。' });
+    }
+    sessionStorage.setItem(suctionPolicy, '1');
+  }
   let active;
   let busy = false;
   const list = $('#batch-items');
@@ -141,7 +150,8 @@ export function mountBatch({ readItem, readSelection, openItem, search, isConnec
         const matched = results.find(pump => samePump(pump, previous));
         item.pump = matched && previous.ratingOverride ? { ...previous, index: matched.index } :
           matched ?? (item.confirmed ? null : results[0] ?? null);
-        const restrictions = [item.duty.stages != null && item.duty.stages + ' 级', item.duty.clearance].filter(Boolean).join(' / ');
+        const restrictions = [item.duty.stages != null && item.duty.stages + ' 级', item.duty.clearance,
+          item.duty.firstStageSuction === 'Double' && '首级双吸'].filter(Boolean).join(' / ');
         item.error = item.pump ? null : item.confirmed ? '已确认泵型未匹配，请重新确认。' :
           restrictions ? '无匹配泵型（' + restrictions + '）' : '无匹配泵型';
       } catch (error) {

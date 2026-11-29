@@ -14,8 +14,8 @@ namespace PumpSelectionTools
         string SourceKind, string[] SelectionBlockers, string[] Notes, Bb2Trace[] Traces)
     {
         public bool AvailableForSelection => SelectionBlockers.Length == 0;
-        public IEnumerable<string> ApplicableSeries => ApiType == "BB4" &&
-            RegisterCode.StartsWith("BB4_LO_", StringComparison.OrdinalIgnoreCase) ? PumpTypes.Append("XMR") : PumpTypes;
+        public bool SupportsTrimEstimates => ApiType == "BB4" && RegisterCode.StartsWith("BB4_LO_", StringComparison.OrdinalIgnoreCase);
+        public IEnumerable<string> ApplicableSeries => SupportsTrimEstimates ? PumpTypes.Append("XMR") : PumpTypes;
         public double[] DiametersMm => Traces.Where(trace => trace.Quantity == "head")
             .SelectMany(trace => trace.DiametersMm).Distinct().Order().ToArray();
         internal IEnumerable<int> AllowedStages => Enumerable.Range(StageLimits[0], StageLimits[1] - StageLimits[0] + 1)
@@ -51,6 +51,7 @@ namespace PumpSelectionTools
             Records.Where(row => row.AvailableForSelection).SelectMany(Build).ToArray());
 
         public static IReadOnlyList<RegisteredMultistageCurve> Records => Rows.Value;
+        public const string FullTrimSourceNote = "Preliminary selection uses published RPM and maximum impeller only.";
 
         private static IEnumerable<SelectionSource> Build(RegisteredMultistageCurve row)
         {
@@ -63,7 +64,8 @@ namespace PumpSelectionTools
                 { Efficiency = Points("efficiency", diameter) }).ToArray();
             var reference = new PdfTrimCurves(row.SourceFile, 0, row.CurveNumber, row.Rpm, impellers)
             {
-                ReferenceStages = row.ReferenceStages, MaximumImpellerOnly = true,
+                ReferenceStages = row.ReferenceStages, MaximumImpellerOnly = !row.SupportsTrimEstimates,
+                EstimateTrimPerformance = row.SupportsTrimEstimates,
                 MinimumFlowM3h = row.MinimumFlowM3h, UsesPlottedEfficiency = impellers[^1].Efficiency.Length > 0
             };
             foreach (string series in row.ApplicableSeries)
@@ -105,7 +107,7 @@ namespace PumpSelectionTools
                     PdfTrimCurves.AtFlow(source.MaximumHead, duty.Flow) is not (> 0))
                     continue;
 
-                // Only the maximum impeller has a complete measured set; never infer ancillary traces for smaller trims.
+                // The register describes identical stages. Mixed LO combinations need a separately verified pairing.
                 foreach (var stages in row.AllowedStages)
                 {
                     if (duty.Stages is int wanted && wanted != stages) continue;

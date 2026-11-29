@@ -38,7 +38,8 @@ Task<object> Submit(string command, object? data = null) => Call("submissions/co
 
 var appVersion = (WorkbenchVersion)await Call("version");
 Check(Version.TryParse(appVersion.Version, out _) && int.TryParse(appVersion.BuildNumber, out var build) && build > 0 &&
-    appVersion.Notes.Contains("## " + appVersion.Version, StringComparison.Ordinal),
+    appVersion.Notes.Contains("## " + appVersion.Version, StringComparison.Ordinal) &&
+    appVersion.ApplicationSourceLines is > 0 && appVersion.ProjectSourceLines > appVersion.ApplicationSourceLines,
     "The offline version log disagrees with the build or release notes.");
 
 var bb2 = Bb2Catalog.Records;
@@ -289,12 +290,12 @@ Check(registeredHit is { Series: "XMD", Diameter: 175, Stages: 3, Rpm: 2980 } &&
     bb2Workbench.Search(registeredDuty with { Family = "XMC" }).Any(hit => hit.Curve == bb4Code && hit.Series == "XMC"),
     "The shared BB4 trace is not available under both model series.");
 foreach (var excluded in new[] { registeredDuty with { Stages = 2, Head = 68.2958 },
-    registeredDuty with { Rpm = 2950 }, registeredDuty with { Head = 95 }, registeredDuty with { Npsha = 0.5 },
+    registeredDuty with { Rpm = 2950 }, registeredDuty with { Head = 1 }, registeredDuty with { Npsha = 0.5 },
     registeredDuty with { Clearance = "API" } })
     Check(!bb2Workbench.Search(excluded).Any(hit => hit.Curve == bb4Code), "A BB4 search exceeded the published basis.");
 var registeredPlots = JsonSerializer.SerializeToElement(await Call("pumps/curves",
     new { duty = registeredDuty, index = registeredHit.Index }), json);
-Check(registeredPlots.GetProperty("plots")[0].GetString()!.Contains("max impeller only") &&
+Check(registeredPlots.GetProperty("plots")[0].GetString()!.Contains("published max impeller") &&
     registeredPlots.GetProperty("report").GetProperty("mcsfFlow").GetDouble() == 6.5,
     "The BB4 plot/report omitted the published minimum flow or trim restriction.");
 using (var registeredPdf = (WorkbenchDownload)await Call("pumps/export-pdf",
@@ -308,7 +309,7 @@ Check(sharedHit is { Series: "XMR", ApiType: "BB5", SharedHydraulicApiType: "BB4
     sharedHit.MotorKw == registeredHit.MotorKw,
     "The XMR workbench result did not preserve the source and classify it under BB5.");
 foreach (var excluded in new[] { sharedDuty with { ApiType = "BB4" }, sharedDuty with { Stages = 2 },
-    sharedDuty with { Rpm = 2950 }, sharedDuty with { Npsha = 0.5 }, sharedDuty with { Head = 95 },
+    sharedDuty with { Rpm = 2950 }, sharedDuty with { Npsha = 0.5 }, sharedDuty with { Head = 1 },
     sharedDuty with { Clearance = "API" }, sharedDuty with { ViscosityCp = 8 } })
     Check(!bb2Workbench.Search(excluded).Any(hit => hit.Curve == bb4Code), "XMR accepted a duty outside the shared curve's basis.");
 var sharedPlots = JsonSerializer.SerializeToElement(await Call("pumps/curves",
@@ -321,6 +322,94 @@ using (var sharedPdf = (WorkbenchDownload)await Call("pumps/export-pdf",
     new { duty = sharedDuty, index = sharedHit.Index }, save: true))
     Check(sharedPdf.Name.Contains("XMRM15-35_GSG") && sharedPdf.Content.Length > 5000,
         "The shared LO curve did not export under the XMR model.");
+
+const string loDutyCurve = "BB4_LO_M150-120_GSQ_430";
+foreach (var (head, diameter) in new[] { (550d, 291.4758309788), (610d, 304.7607409304) })
+{
+    var loDuty = new PumpRequest(150, head, Stages: 5, ApiType: "BB4");
+    var bb4Hits = bb2Workbench.Search(loDuty).Where(hit => hit.Curve == loDutyCurve).OrderBy(hit => hit.Series).ToArray();
+    var bb5Duty = loDuty with { ApiType = "BB5" };
+    var xmr = bb2Workbench.Search(bb5Duty).Single(hit => hit.Curve == loDutyCurve);
+    Check(bb4Hits.Select(hit => hit.Series).SequenceEqual(new[] { "XMC", "XMD" }) &&
+        bb4Hits.Append(xmr).All(hit => hit.TrimPerformanceEstimated && hit.Rpm == 2980 &&
+            Math.Abs(hit.Diameter - diameter) < .001 && Math.Abs(hit.Head - head) < 1e-6 &&
+            hit.Npshr >= 5.1034 && hit.Power == xmr.Power && hit.Efficiency == xmr.Efficiency &&
+            hit.Suction == "Single" && hit.FirstStageCurve == null && hit.LaterStageCurve == null),
+        "The screenshot duty did not produce the expected single-suction BB4/BB5 trim.");
+    Check(new[] { loDuty, bb5Duty }.All(duty =>
+            bb2Workbench.Search(duty with { FirstStageSuction = "Double" }).All(hit =>
+                hit.Suction == "Double" && hit.FirstStageCurve != null && !hit.Curve.StartsWith("BB4_LO_", StringComparison.Ordinal))),
+        "Requesting double suction returned a single-suction LO selection or an unverified pairing.");
+    Check(!bb2Workbench.Search(bb5Duty with { Npsha = xmr.Npshr }).Any(hit => hit.Curve == loDutyCurve),
+        "The LO trim bypassed its NPSH margin.");
+    var rated = JsonSerializer.SerializeToElement(await Call("pumps/curves",
+        new { duty = bb5Duty, index = xmr.Index }), json);
+    Check(rated.GetProperty("plots")[0].GetString()!.Contains("estimated trim") &&
+        rated.GetProperty("plots")[1].GetString()!.Contains("Trim estimate") &&
+        rated.GetProperty("plots")[2].GetString()!.Contains("Trim estimate"), "Missing LO trim labels on plots.");
+}
+
+Check(catalogCurves.Count(curve => curve.IsFirstStageOnly && curve.Family is "MC" or "MD" or "GSG") == 19,
+    "The source first-stage classifications changed.");
+var firstStageLibrary = JsonSerializer.SerializeToElement(bb2Workbench.Catalog("XMR", "BB5_280", 1), json);
+Check(firstStageLibrary.GetProperty("records")[0].GetProperty("issues").EnumerateArray()
+    .Any(note => note.GetString()!.Contains("First stage only")), "The native intake curve is not identified in the library.");
+foreach (var api in new[] { "BB4", "BB5" })
+    Check(bb2Workbench.Search(new PumpRequest(150, 610, ApiType: api)).All(hit =>
+        hit.Curve != "BB5_280" && hit.LaterStageCurve != "BB5_280" &&
+        (hit.FirstStageCurve == null || !hit.Curve.StartsWith("BB4_LO_", StringComparison.Ordinal))),
+        "A first-stage-only curve became a main hydraulic, or an unconfirmed LO pairing was selected.");
+
+foreach (var (singleDuty, firstCode, laterCode) in new[]
+{
+    (new PumpRequest(150, 610, Rpm: 2950, Stages: 7, Family: "XMR", ApiType: "BB5"), "BB5_280", "BB5_276"),
+    (new PumpRequest(200, 550, Rpm: 2950, Stages: 5, Family: "XMC", ApiType: "BB4"), "BB5_272", "BB4_388"),
+    (new PumpRequest(200, 550, Rpm: 2950, Stages: 5, Family: "XMD", ApiType: "BB4"), "BB5_272", "BB4_388")
+})
+{
+    var defaults = bb2Workbench.Search(singleDuty);
+    Check(defaults.Length > 0 && defaults.All(hit => hit.Suction == "Single") &&
+        defaults.SequenceEqual(bb2Workbench.Search(singleDuty with { FirstStageSuction = "Single" })),
+        "A BB4/BB5 duty returned double suction without an explicit request.");
+    var pairedDuty = singleDuty with { FirstStageSuction = "Double" };
+    var optInResults = (PumpHit[])await Call("pumps/search", pairedDuty);
+    Check(optInResults.All(hit => hit.Suction == "Double" && hit.FirstStageCurve != null),
+        "Double-suction mode returned a selection without a distinct double-suction inlet.");
+    var mixed = optInResults.Single(hit => hit.FirstStageCurve == firstCode && hit.LaterStageCurve == laterCode);
+    Check(mixed.ImpellerArrangement == (pairedDuty.ApiType == "BB5" ? "In-line only" : null),
+        "The GSG in-line restriction is not reflected in the selection.");
+    var first = catalogCurves.Single(curve => curve.CurveNumber == firstCode);
+    var later = catalogCurves.Single(curve => curve.CurveNumber == laterCode);
+    var sizing = new HydcalcSizingOptions();
+    double h1, e1, n1, h2, e2, n2;
+    var firstOk = HydcalcSizing.TryEvaluate(first, null, 1, mixed.Rpm, 1, pairedDuty.Flow, sizing, out h1, out e1, out n1);
+    var laterOk = HydcalcSizing.TryEvaluate(later, null, 1, mixed.Rpm, mixed.Diameter / mixed.MaxDiameter,
+        pairedDuty.Flow, sizing, out h2, out e2, out n2);
+    var head = h1 + (mixed.Stages - 1) * h2;
+    var power = pairedDuty.Density * 9.81 * pairedDuty.Flow / 3600000 *
+        (h1 / (e1 / 100) + (mixed.Stages - 1) * h2 / (e2 / 100));
+    Check(firstOk && laterOk && mixed is { Suction: "Double", FirstStageDiameterMm: 250 } &&
+        mixed.Diameter < mixed.MaxDiameter && Math.Abs(mixed.Head - head) < 1e-7 &&
+        Math.Abs(mixed.Power - power) < 1e-7 && Math.Abs(mixed.Npshr - n1) < 1e-7 && Math.Abs(n1 - n2) > .01,
+        "The mixed-stage result did not sum the stages at one duty or use first-stage NPSHr.");
+    Check(!bb2Workbench.Search(pairedDuty with { Npsha = n1 }).Any(hit => hit.FirstStageCurve == firstCode && hit.LaterStageCurve == laterCode) &&
+        bb2Workbench.Search(pairedDuty with { Npsha = n1 * 1.15 + .01 }).Any(hit => hit.FirstStageCurve == firstCode && hit.LaterStageCurve == laterCode),
+        "Mixed-stage NPSH screening ignored the first-stage suction margin.");
+
+    if (pairedDuty.ApiType == "BB5")
+    {
+        const double testFirstRatio = .96, testLaterRatio = .98;
+        double testFirstHead, testLaterHead, solved;
+        // Reuse a variable-trim trace as a numerical fixture, without registering it as a first stage.
+        var validFirst = HydcalcSizing.TryHead(later, null, 1, mixed.Rpm, testFirstRatio, pairedDuty.Flow, out testFirstHead);
+        var validLater = HydcalcSizing.TryHead(later, null, 1, mixed.Rpm, testLaterRatio, pairedDuty.Flow, out testLaterHead);
+        var total = testFirstHead + (mixed.Stages - 1) * testLaterHead;
+        var minimum = HydcalcSizing.MinimumTrimRatio(later, later, testFirstRatio);
+        Check(validFirst && validLater && HydcalcSizing.TryDiameter(later, later, mixed.Stages, mixed.Rpm,
+            pairedDuty.Flow, total, minimum, out solved, firstStageRatio: testFirstRatio) &&
+            Math.Abs(solved - testLaterRatio) < 1e-7, "The two variable diameters were not solved independently at the same flow.");
+    }
+}
 
 var sm = SmCatalog.Bundled;
 Check(sm.Records.Length == 57 && sm.Records.Count(record => record.AvailableForSelection) == 9 &&

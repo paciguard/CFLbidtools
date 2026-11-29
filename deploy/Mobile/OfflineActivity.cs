@@ -164,6 +164,7 @@ internal sealed class OfflineAssets(Android.Content.Res.AssetManager assets) : W
             ".css" => "text/css",
             ".js" => "text/javascript",
             ".json" or ".webmanifest" => "application/json",
+            ".glb" => "model/gltf-binary",
             ".png" => "image/png",
             ".jpg" => "image/jpeg",
             ".ico" => "image/x-icon",
@@ -177,7 +178,7 @@ internal sealed class OfflineAssets(Android.Content.Res.AssetManager assets) : W
                 ["Content-Security-Policy"] = Policy,
                 ["X-Content-Type-Options"] = "nosniff"
             };
-            return new WebResourceResponse(mime, mime.StartsWith("image/", StringComparison.Ordinal) ? null : "utf-8",
+            return new WebResourceResponse(mime, mime.StartsWith("text/", StringComparison.Ordinal) || mime == "application/json" ? "utf-8" : null,
                 200, "OK", headers, assets.Open("site" + path));
         }
         catch (Java.IO.IOException) { return NotFound(); }

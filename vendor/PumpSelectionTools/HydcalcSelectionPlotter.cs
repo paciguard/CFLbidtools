@@ -16,6 +16,7 @@ namespace PumpSelectionTools
             double preferredMin = 0.7, double preferredMax = 1.2, string series = null)
         {
             double viscosity = selection.ViscosityCst;
+            double? firstStageRatio = selection.FirstStageTrimRatio;
             if (dutyFlow.HasValue && dutyHead.HasValue && dutyFlow > 0 && dutyHead > 0 &&
                 (Math.Abs(dutyFlow.Value - selection.Flow) > 1e-8 || Math.Abs(dutyHead.Value - selection.Head) > 1e-6 ||
                  (dutyRpm.HasValue && dutyRpm.Value != selection.Rpm)))
@@ -23,19 +24,17 @@ namespace PumpSelectionTools
                 if (selection.PdfReference != null)
                     throw new InvalidOperationException("The pump duty changed. Run selection again.");
                 int rpm = dutyRpm ?? selection.Rpm;
-                double dutyMinimum = selection.Curve.MinDiameterMm.Value / selection.Curve.MaxDiameterMm.Value;
-                if (selection.SuctionCurve != null) dutyMinimum = Math.Max(dutyMinimum,
-                    selection.SuctionCurve.MinDiameterMm.Value / selection.SuctionCurve.MaxDiameterMm.Value);
+                double dutyMinimum = HydcalcSizing.MinimumTrimRatio(selection.Curve, selection.SuctionCurve, firstStageRatio);
                 double ratio, actualHead, efficiency, npshr;
                 if (!HydcalcSizing.TryDiameter(selection.Curve, selection.SuctionCurve, selection.Stages, rpm,
-                    dutyFlow.Value, dutyHead.Value, dutyMinimum, out ratio, viscosity) ||
+                    dutyFlow.Value, dutyHead.Value, dutyMinimum, out ratio, viscosity, firstStageRatio) ||
                     !HydcalcSizing.TryEvaluate(selection.Curve, selection.SuctionCurve, selection.Stages, rpm,
-                    ratio, dutyFlow.Value, selection.Options, out actualHead, out efficiency, out npshr, viscosity))
+                    ratio, dutyFlow.Value, selection.Options, out actualHead, out efficiency, out npshr, viscosity, firstStageRatio))
                     throw new InvalidOperationException("The selected pump cannot produce the current duty. Run selection again.");
                 selection = new HydcalcSelection { Property = selection.Property, Curve = selection.Curve,
                     SuctionCurve = selection.SuctionCurve, Stages = selection.Stages, Rpm = rpm, DiameterRatio = ratio,
                     Efficiency = efficiency, Npshr = npshr, Flow = dutyFlow.Value, Head = actualHead, Options = selection.Options,
-                    ViscosityCst = viscosity };
+                    ViscosityCst = viscosity, FirstStageTrimRatio = firstStageRatio };
             }
             var head = Model((series ?? selection.Property.Field(0)) + " " + selection.Property.Field(1), "Head (m)");
             head.Legends.Add(new Legend { LegendPosition = LegendPosition.TopRight, LegendPlacement = LegendPlacement.Inside,
@@ -45,7 +44,7 @@ namespace PumpSelectionTools
                 Minimum = 0, Maximum = 100, IsZoomEnabled = false, IsPanEnabled = false });
             head.Subtitle = selection.Stages + " stages" +
                 (string.IsNullOrWhiteSpace(selection.HydraulicGroup) ? "" : " / Group " + selection.HydraulicGroup) +
-                " / " + selection.Rpm + " rpm" +
+                " / " + selection.Rpm + " rpm" + (selection.Property.Field(0) == "GSG" ? " / In-line only" : "") +
                 (selection.SuctionCurve == null ? " / " : "\n") + selection.HydraulicLabel;
             var npsh = Model("NPSHr", "NPSHr (m)");
             var power = Model("Shaft power", "Power (kW)");
@@ -55,13 +54,15 @@ namespace PumpSelectionTools
                 return new[] { head, npsh, power };
             }
             if (viscosity > 1) npsh.Subtitle = "Estimated for viscosity; verify with manufacturer";
+            else if (selection.SuctionCurve != null) npsh.Subtitle = "First-stage impeller " + selection.SuctionCurve.CurveNumber;
             double qFactor, hFactor, eq, ef;
             HydcalcMath.TrimFactors(selection.Curve, selection.DiameterRatio, out qFactor, out hFactor, out eq, out ef);
             double ratedScale = qFactor * HydcalcSizing.FlowCorrection(selection.Curve, selection.Rpm, selection.DiameterRatio, viscosity);
             double fullFlow = selection.Curve.Points.Last().FlowM3h * selection.Rpm / selection.Curve.Rpm.Value;
             var npshCurve = selection.SuctionCurve ?? selection.Curve;
+            var inletRatio = firstStageRatio ?? HydcalcSizing.FirstStageRatio(selection.SuctionCurve, selection.DiameterRatio);
             double npshLimit = npshCurve.Points.Last().FlowM3h * selection.Rpm / npshCurve.Rpm.Value *
-                (selection.Options.WithNpshCutting ? selection.DiameterRatio : 1);
+                (selection.Options.WithNpshCutting ? inletRatio : 1);
             double maxFlow = viscosity > 1 ? Math.Max(fullFlow, npshLimit) : fullFlow;
             var flows = Enumerable.Range(0, 241).Select(i => maxFlow * i / 240).Concat(new[] { selection.Flow, fullFlow * ratedScale })
                 .GroupBy(q => Math.Round(q, 9)).Select(g => g.Any(q => q == selection.Flow) ? selection.Flow : g.First()).OrderBy(q => q).ToArray();
@@ -72,9 +73,7 @@ namespace PumpSelectionTools
             var pRated = new LineSeries { Title = "Shaft power", Color = OxyColors.Blue };
             var efficiencyCurve = new LineSeries { Title = "Efficiency (%)", Color = OxyColors.Green,
                 YAxisKey = "Efficiency", StrokeThickness = 2 };
-            double minimum = selection.Curve.MinDiameterMm.Value / selection.Curve.MaxDiameterMm.Value;
-            if (selection.SuctionCurve != null) minimum = Math.Max(minimum,
-                selection.SuctionCurve.MinDiameterMm.Value / selection.SuctionCurve.MaxDiameterMm.Value);
+            double minimum = HydcalcSizing.MinimumTrimRatio(selection.Curve, selection.SuctionCurve, firstStageRatio);
             bool canTrim = minimum < 1;
             hMin.Title = "Minimum D=" + (minimum * selection.Curve.MaxDiameterMm.Value).ToString("0.#") + " mm";
             double bestEfficiency = double.NegativeInfinity, bestFlow = double.NaN, bestHead = double.NaN;
@@ -82,12 +81,13 @@ namespace PumpSelectionTools
             {
                 double h, e, n;
                 HydcalcSizing.TryEvaluate(selection.Curve, selection.SuctionCurve, selection.Stages, selection.Rpm,
-                    selection.DiameterRatio, flow, selection.Options, out h, out e, out n, viscosity);
+                    selection.DiameterRatio, flow, selection.Options, out h, out e, out n, viscosity, firstStageRatio);
                 if (viscosity > 1)
-                    HydcalcSizing.TryNpshr(npshCurve, selection.Rpm, selection.DiameterRatio, flow, selection.Options, viscosity, out n);
+                    HydcalcSizing.TryNpshr(npshCurve, selection.Rpm, inletRatio,
+                        flow, selection.Options, viscosity, out n);
                 double ratedHead;
                 bool hasRatedHead = HydcalcSizing.TryHead(selection.Curve, selection.SuctionCurve, selection.Stages, selection.Rpm,
-                    selection.DiameterRatio, flow, out ratedHead, viscosity);
+                    selection.DiameterRatio, flow, out ratedHead, viscosity, firstStageRatio);
                 if (hasRatedHead)
                     hRated.Points.Add(new DataPoint(flow, ratedHead));
                 else hRated.Points.Add(DataPoint.Undefined);
@@ -110,9 +110,9 @@ namespace PumpSelectionTools
                 if (canTrim)
                 {
                     hMax.Points.Add(HydcalcSizing.TryHead(selection.Curve, selection.SuctionCurve, selection.Stages, selection.Rpm,
-                        1, flow, out h, viscosity) ? new DataPoint(flow, h) : DataPoint.Undefined);
+                        1, flow, out h, viscosity, firstStageRatio) ? new DataPoint(flow, h) : DataPoint.Undefined);
                     hMin.Points.Add(HydcalcSizing.TryHead(selection.Curve, selection.SuctionCurve, selection.Stages, selection.Rpm,
-                        minimum, flow, out h, viscosity) ? new DataPoint(flow, h) : DataPoint.Undefined);
+                        minimum, flow, out h, viscosity, firstStageRatio) ? new DataPoint(flow, h) : DataPoint.Undefined);
                 }
             }
             var lowPower = new List<DataPoint>();
@@ -121,7 +121,7 @@ namespace PumpSelectionTools
                 double q = source.FlowM3h * selection.Rpm / selection.Curve.Rpm.Value * ratedScale;
                 double h, e, n;
                 HydcalcSizing.TryEvaluate(selection.Curve, selection.SuctionCurve, selection.Stages, selection.Rpm,
-                    selection.DiameterRatio, q, selection.Options, out h, out e, out n, viscosity);
+                    selection.DiameterRatio, q, selection.Options, out h, out e, out n, viscosity, firstStageRatio);
                 if (h <= 0 || double.IsNaN(h) || e <= 0 || e > 100 || double.IsNaN(e)) continue;
                 if (efficiencyOverride.HasValue) e = Math.Min(100, e * efficiencyOverride.Value / selection.Efficiency);
                 lowPower.Add(new DataPoint(q, density * 9.81 * (q / 3600) * h / (e / 100) / 1000));
@@ -159,7 +159,7 @@ namespace PumpSelectionTools
                 AddMcsfCurve(head, minimum, mcsfBase,
                     ratio => isZ || selection.Options.WithNpshCutting ? ratio : 1.0,
                     (ratio, q) => { double h; return HydcalcSizing.TryHead(selection.Curve, selection.SuctionCurve,
-                        selection.Stages, selection.Rpm, ratio, q, out h, viscosity) ? (double?)h : null; });
+                        selection.Stages, selection.Rpm, ratio, q, out h, viscosity, firstStageRatio) ? (double?)h : null; });
             if (canTrim)
             {
                 LabelDiameter(head, hMax, "Max", selection.Curve.MaxDiameterMm.Value);
@@ -197,18 +197,23 @@ namespace PumpSelectionTools
                 axis: "Efficiency");
             Line(npsh, "NPSHr", OxyColors.Blue, rated, p => p.Npshr);
             Line(power, "Shaft power", OxyColors.Blue, rated, p => p.WaterPower * density / 1000);
+            var trimEstimated = reference.HasTrimEstimate(diameter);
             head.Subtitle += $" / digitized at {reference.Rpm} rpm" +
-                (reference.MaximumImpellerOnly ? " / max impeller only" :
+                (trimEstimated ? " / estimated trim" :
+                    reference.EstimateTrimPerformance ? " / published max impeller" :
+                    reference.MaximumImpellerOnly ? " / max impeller only" :
                     reference.IsPublishedDiameter(diameter) ? "" : " / interpolated trim");
             if (reference.SharedHydraulicApiType != null)
                 head.Subtitle += $"\nShared {reference.SharedHydraulicApiType} hydraulics; preliminary";
-            npsh.Subtitle = selection.NpshrSource == PdfTrimCurves.AffinityEstimatedNpshr
+            npsh.Subtitle = trimEstimated ? "Trim estimate; verify with manufacturer"
+                : selection.NpshrSource == PdfTrimCurves.AffinityEstimatedNpshr
                 ? "Affinity estimate; verify with manufacturer"
                 : reference.SharedNpshr.Length > 0
                 ? "Shared PDF trace; verify for selected impeller"
                 : reference.SharedHydraulicApiType != null ? "Shared hydraulic trace; verify with manufacturer"
-                : reference.MaximumImpellerOnly ? "Published max-impeller trace; verify with manufacturer" :
+                : reference.MaximumImpellerOnly || reference.EstimateTrimPerformance ? "Published max-impeller trace; verify with manufacturer" :
                     "Estimated; verify with manufacturer";
+            if (trimEstimated) power.Subtitle = "Trim estimate";
             AddConvertedAxis(npsh, 3.280839895, "NPSHr (ft)");
             AddConvertedAxis(power, 1.34102209, "Power (hp)");
 
@@ -295,8 +300,10 @@ namespace PumpSelectionTools
                 double qMax = qWater * maxCorrection;
                 double qMin = qWater * minFlowFactor * minCorrection;
                 double hMax, hMin = 0;
-                bool valid = HydcalcSizing.TryHead(selection.Curve, selection.SuctionCurve, selection.Stages, selection.Rpm, 1, qMax, out hMax, viscosity) &&
-                    HydcalcSizing.TryHead(selection.Curve, selection.SuctionCurve, selection.Stages, selection.Rpm, minRatio, qMin, out hMin, viscosity);
+                bool valid = HydcalcSizing.TryHead(selection.Curve, selection.SuctionCurve, selection.Stages, selection.Rpm,
+                    1, qMax, out hMax, viscosity, selection.FirstStageTrimRatio) &&
+                    HydcalcSizing.TryHead(selection.Curve, selection.SuctionCurve, selection.Stages, selection.Rpm,
+                        minRatio, qMin, out hMin, viscosity, selection.FirstStageTrimRatio);
                 if (!valid) { if (started) break; continue; }
                 started = true;
                 region.Points.Add(new DataPoint(qMax, hMax));

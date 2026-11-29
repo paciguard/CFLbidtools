@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Diagnostics;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Http.Features;
+using Microsoft.AspNetCore.StaticFiles;
 using Microsoft.Extensions.FileProviders;
 
 bool openBrowser = args.Contains("--open-browser");
@@ -60,7 +61,19 @@ app.Use(async (context, next) =>
 });
 
 app.UseDefaultFiles();
-app.UseStaticFiles();
+var contentTypes = new FileExtensionContentTypeProvider();
+contentTypes.Mappings[".glb"] = "model/gltf-binary";
+app.UseStaticFiles(new StaticFileOptions
+{
+    ContentTypeProvider = contentTypes,
+    OnPrepareResponse = file =>
+    {
+        if (file.Context.Request.Path.Value is "/index.html" or "/sw.js" or "/workbench.css" or "/workbench.js"
+            or "/version-log.css" or "/version-log.js" or "/pump-model.css" or "/pump-model-viewer.js"
+            or "/pump-models/catalog.json" or "/pump-model-link.js")
+            file.Context.Response.Headers.CacheControl = "no-cache";
+    }
+});
 var assets = Path.Combine(AppContext.BaseDirectory, "SdocWeb");
 app.UseStaticFiles(new StaticFileOptions
 {

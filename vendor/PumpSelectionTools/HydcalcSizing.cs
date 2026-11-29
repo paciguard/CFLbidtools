@@ -40,13 +40,17 @@ namespace PumpSelectionTools
         public HydcalcSizingOptions Options { get; internal set; }
         public PdfTrimCurves PdfReference { get; internal set; }
         public string NpshrSource { get; internal set; }
+        public double? FirstStageTrimRatio { get; internal set; }
+        public double? FirstStageDiameterMm => SuctionCurve?.MaxDiameterMm *
+            (FirstStageTrimRatio ?? HydcalcSizing.FirstStageRatio(SuctionCurve, DiameterRatio));
         public StageRange StageLimits => PdfReference is { ReferenceStages: null } ? new(Stages, Stages) :
             Property.StageLimits ?? new StageRange(Stages, Stages);
         public (double Flow, double Head, double Efficiency, double Npsh)? ViscosityFactors()
         {
             if (PdfReference != null) return null;
             if (!HydcalcSizing.TryCorrection(Curve, Rpm, DiameterRatio, ViscosityCst, out var stage) ||
-                !HydcalcSizing.TryNpshCorrection(SuctionCurve ?? Curve, Rpm, DiameterRatio, Options, ViscosityCst, out var cn))
+                !HydcalcSizing.TryNpshCorrection(SuctionCurve ?? Curve, Rpm,
+                    FirstStageTrimRatio ?? HydcalcSizing.FirstStageRatio(SuctionCurve, DiameterRatio), Options, ViscosityCst, out var cn))
                 return null;
             return (stage.Flow, stage.Head(Flow), stage.Efficiency, cn);
         }
@@ -133,7 +137,7 @@ namespace PumpSelectionTools
                 foreach (int rpm in DutySpeeds(duty, minSpeed, maxSpeed))
                 {
                     if (rpm < minSpeed * 60 - 1e-6 || rpm > maxSpeed * 60 + 1e-6) continue;
-                    foreach (var curve in curves.Where(c => !Suction(c)))
+                    foreach (var curve in curves.Where(c => !c.IsFirstStageOnly))
                     {
                         if (PdfTrimCurves.For(curve.CurveNumber) is PdfTrimCurves reference)
                         {
@@ -143,31 +147,33 @@ namespace PumpSelectionTools
                             continue;
                         }
                         // Uniform stages, plus an optional linked suction impeller as the first stage.
-                        var inlets = new List<HydcalcCurve> { null };
-                        inlets.AddRange(curves.Where(c => Suction(c) && c.Header[3] == curve.Header[3] &&
-                            c.Header[4] == curve.Header[4] && c.Header[5] == curve.Header[5]));
+                        var inlets = new List<HydcalcCurve>();
+                        if (HasNpshData(curve)) inlets.Add(null);
+                        inlets.AddRange(curves.Where(c => CanPairFirstStage(property, curve, c)));
                         foreach (var inlet in inlets)
                         for (int stages = minStages; stages <= maxStages; stages++)
                         {
                             if (inlet != null && stages < 2) continue;
-                            double minimum = curve.MinDiameterMm.Value / curve.MaxDiameterMm.Value;
-                            if (inlet != null) minimum = Math.Max(minimum, inlet.MinDiameterMm.Value / inlet.MaxDiameterMm.Value);
-                            double trim;
-                            if (!TryDiameter(curve, inlet, stages, rpm, duty.Flow, duty.Head, minimum, out trim, duty.ViscosityCst)) continue;
-                            double actualHead, efficiency, npshr;
-                            if (!TryEvaluate(curve, inlet, stages, rpm, trim, duty.Flow, options, out actualHead, out efficiency, out npshr, duty.ViscosityCst)) continue;
-                            if (duty.Npsha.HasValue && npshr * options.NpshMargin > duty.Npsha.Value + 1e-9) continue;
-                            double qFactor, hFactor, effQ, effFactor;
-                            HydcalcMath.TrimFactors(curve, trim, out qFactor, out hFactor, out effQ, out effFactor);
-                            double qBep = Bep(curve).FlowM3h * rpm / curve.Rpm.Value * qFactor * FlowCorrection(curve, rpm, trim, duty.ViscosityCst);
-                            if (duty.Flow < qBep * options.MinBepRatio || duty.Flow > qBep * options.MaxBepRatio) continue;
-                            if (string.Equals(property.Field(0), "CZ", StringComparison.OrdinalIgnoreCase) &&
-                                !seenCz.Add(property.Raw + "|" + curve.Name + "|" + (inlet == null ? "" : inlet.Name) +
-                                    "|" + rpm + "|" + stages)) continue;
-                            result.Add(new HydcalcSelection { Property = property, Curve = curve, SuctionCurve = inlet,
-                                Stages = stages, Rpm = rpm, DiameterRatio = trim, Efficiency = efficiency,
-                                Npshr = npshr, Flow = duty.Flow, Head = actualHead, Options = options, ViscosityCst = duty.ViscosityCst,
-                                PowerKw = duty.Density * 9.81 * (duty.Flow / 3600) * actualHead / (efficiency / 100) / 1000 });
+                            foreach (var firstRatio in FirstStageTrimOptions(property, inlet))
+                            {
+                                double minimum = MinimumTrimRatio(curve, inlet, firstRatio);
+                                if (!TryDiameter(curve, inlet, stages, rpm, duty.Flow, duty.Head, minimum,
+                                    out var trim, duty.ViscosityCst, firstRatio)) continue;
+                                if (!TryEvaluate(curve, inlet, stages, rpm, trim, duty.Flow, options,
+                                    out var actualHead, out var efficiency, out var npshr, duty.ViscosityCst, firstRatio)) continue;
+                                if (duty.Npsha.HasValue && npshr * options.NpshMargin > duty.Npsha.Value + 1e-9) continue;
+                                HydcalcMath.TrimFactors(curve, trim, out var qFactor, out _, out _, out _);
+                                double qBep = Bep(curve).FlowM3h * rpm / curve.Rpm.Value * qFactor * FlowCorrection(curve, rpm, trim, duty.ViscosityCst);
+                                if (duty.Flow < qBep * options.MinBepRatio || duty.Flow > qBep * options.MaxBepRatio) continue;
+                                if (string.Equals(property.Field(0), "CZ", StringComparison.OrdinalIgnoreCase) &&
+                                    !seenCz.Add(property.Raw + "|" + curve.Name + "|" + (inlet == null ? "" : inlet.Name) +
+                                        "|" + rpm + "|" + stages)) break;
+                                result.Add(new HydcalcSelection { Property = property, Curve = curve, SuctionCurve = inlet,
+                                    Stages = stages, Rpm = rpm, DiameterRatio = trim, FirstStageTrimRatio = firstRatio, Efficiency = efficiency,
+                                    Npshr = npshr, Flow = duty.Flow, Head = actualHead, Options = options, ViscosityCst = duty.ViscosityCst,
+                                    PowerKw = duty.Density * 9.81 * (duty.Flow / 3600) * actualHead / (efficiency / 100) / 1000 });
+                                break;
+                            }
                         }
                     }
                 }
@@ -231,11 +237,45 @@ namespace PumpSelectionTools
                 return rpm >= .90 * synchronous && rpm <= 1.02 * synchronous;
             }) ? new[] { rpm } : Array.Empty<int>();
         }
-        private static bool Suction(HydcalcCurve c)
+        private static bool FixedFirstStage(HydcalcCurve inlet) => inlet is { Family: "GSG" or "MC" } &&
+            inlet.MinDiameterMm is > 0 && inlet.MinDiameterMm == inlet.MaxDiameterMm;
+
+        private static bool IndependentStageFamily(HydcalcRecord property) => property.Field(0) is "MB" or "MC" or "MD" or "GSG";
+
+        private static IEnumerable<double?> FirstStageTrimOptions(HydcalcRecord property, HydcalcCurve inlet)
         {
-            string add;
-            return c.Metadata.TryGetValue("AddInfo", out add) && add.Contains("SuctionImpeller=suction");
+            if (inlet == null || !IndependentStageFamily(property))
+            {
+                yield return null;
+                yield break;
+            }
+            yield return 1;
+            var minimum = inlet.MinDiameterMm.Value / inlet.MaxDiameterMm.Value;
+            // Prefer the largest supported inlet trim, then solve the other impeller independently.
+            if (minimum < 1)
+                for (int i = 1; i <= 32; i++) yield return i == 32 ? minimum : 1 - (1 - minimum) * i / 32;
         }
+
+        // Candidates are already linked to the same pump property. The BB4/BB5 intake
+        // must come from the native MC, MD, or GSG catalog, not the LO register.
+        private static bool CanPairFirstStage(HydcalcRecord property, HydcalcCurve main, HydcalcCurve inlet) =>
+            inlet.IsFirstStageOnly && inlet.AvailableForSelection && inlet.Header[4] == main.Header[4] && inlet.Header[5] == main.Header[5] &&
+            (!IndependentStageFamily(property) || inlet.Family is "MC" or "MD" or "GSG") &&
+            (inlet.Header[3] == main.Header[3] ||
+                (IndependentStageFamily(property) &&
+                    inlet.IsDoubleSuction && !main.IsDoubleSuction));
+
+        internal static double FirstStageRatio(HydcalcCurve inlet, double laterStageRatio) =>
+            FixedFirstStage(inlet) ? 1 : laterStageRatio;
+
+        public static double MinimumTrimRatio(HydcalcCurve main, HydcalcCurve inlet, double? firstStageRatio = null)
+        {
+            var minimum = main.MinDiameterMm.Value / main.MaxDiameterMm.Value;
+            return inlet == null || firstStageRatio.HasValue || FixedFirstStage(inlet) ? minimum :
+                Math.Max(minimum, inlet.MinDiameterMm.Value / inlet.MaxDiameterMm.Value);
+        }
+
+        private static bool HasNpshData(HydcalcCurve c) => c.Points.Count(p => p.Npshr > 0) >= 2;
         private static bool SameCurve(HydcalcCurve first, HydcalcCurve second)
         {
             return first.Header.SequenceEqual(second.Header) &&
@@ -256,7 +296,7 @@ namespace PumpSelectionTools
             {
                 double q, h, eq, e;
                 HydcalcMath.TrimFactors(c, c.MinDiameterMm.Value / c.MaxDiameterMm.Value, out q, out h, out eq, out e);
-                return c.Points.Any(p => p.Efficiency > 0) && c.Points.Count(p => p.Npshr > 0) >= 2;
+                return c.Points.Any(p => p.Efficiency > 0) && (!c.IsFirstStageOnly || HasNpshData(c));
             }
             catch (InvalidOperationException) { return false; }
         }
@@ -273,15 +313,17 @@ namespace PumpSelectionTools
             return c.Points.OrderByDescending(p => p.Efficiency).First();
         }
         public static bool TryDiameter(HydcalcCurve curve, HydcalcCurve inlet, int stages, int rpm,
-            double flow, double requiredHead, double minimum, out double trim, double viscosityCst = 1)
+            double flow, double requiredHead, double minimum, out double trim, double viscosityCst = 1, double? firstStageRatio = null)
         {
             // Start at the smallest diameter with source flow coverage. For
             // non-monotonic curves, bracket every crossing and keep the largest root.
             trim = 0;
+            bool HeadAt(double ratio, out double head) =>
+                TryHead(curve, inlet, stages, rpm, ratio, flow, out head, viscosityCst, firstStageRatio);
             if (minimum == 1 && curve.Metadata.TryGetValue("TrimInfo", out var method) && method == "Fixed")
             {
                 // Match the published head to its 0.01 m resolution without interpolating a trim.
-                if (!TryHead(curve, inlet, stages, rpm, 1, flow, out var head, viscosityCst) ||
+                if (!HeadAt(1, out var head) ||
                     Math.Abs(head - requiredHead) > .005 + 1e-9) return false;
                 trim = 1;
                 return true;
@@ -293,7 +335,7 @@ namespace PumpSelectionTools
             {
                 double ratio = minimum + (1 - minimum) * i / 32;
                 double head;
-                bool valid = TryHead(curve, inlet, stages, rpm, ratio, flow, out head, viscosityCst);
+                bool valid = HeadAt(ratio, out head);
                 if (!valid) { previousValid = false; lastInvalidRatio = ratio; continue; }
                 if (!previousValid && i > 0)
                 {
@@ -304,11 +346,11 @@ namespace PumpSelectionTools
                     for (int step = 0; step < 40; step++)
                     {
                         double boundaryHead, mid = (lo + hi) / 2;
-                        if (TryHead(curve, inlet, stages, rpm, mid, flow, out boundaryHead, viscosityCst)) hi = mid;
+                        if (HeadAt(mid, out boundaryHead)) hi = mid;
                         else lo = mid;
                     }
                     double firstHead;
-                    if (TryHead(curve, inlet, stages, rpm, hi, flow, out firstHead, viscosityCst))
+                    if (HeadAt(hi, out firstHead))
                     {
                         previousRatio = hi; previousError = firstHead - requiredHead; previousValid = true;
                     }
@@ -321,7 +363,7 @@ namespace PumpSelectionTools
                     for (int step = 0; step < 55; step++)
                     {
                         double mid = (lo + hi) / 2, midHead;
-                        if (!TryHead(curve, inlet, stages, rpm, mid, flow, out midHead, viscosityCst)) break;
+                        if (!HeadAt(mid, out midHead)) break;
                         double midError = midHead - requiredHead;
                         if (midError * loError <= 0) hi = mid;
                         else { lo = mid; loError = midError; }
@@ -333,7 +375,7 @@ namespace PumpSelectionTools
             return found;
         }
         public static bool TryHead(HydcalcCurve curve, HydcalcCurve inlet, int stages, int rpm, double ratio, double flow, out double head,
-            double viscosityCst = 1)
+            double viscosityCst = 1, double? firstStageRatio = null)
         {
             head = double.NaN;
             double mainHead;
@@ -341,8 +383,11 @@ namespace PumpSelectionTools
             head = mainHead * (stages - (inlet == null ? 0 : 1));
             if (inlet != null)
             {
+                var inletRatio = firstStageRatio ?? FirstStageRatio(inlet, ratio);
+                if (stages < 2 || !Finite(inletRatio) || inletRatio > 1 ||
+                    inletRatio < inlet.MinDiameterMm.Value / inlet.MaxDiameterMm.Value - 1e-9) return false;
                 double inletHead;
-                if (!StageHead(inlet, rpm, ratio, flow, viscosityCst, out inletHead)) return false;
+                if (!StageHead(inlet, rpm, inletRatio, flow, viscosityCst, out inletHead)) return false;
                 head += inletHead;
             }
             return head > 0 && Finite(head);
@@ -360,23 +405,25 @@ namespace PumpSelectionTools
             return head > 0 && Finite(head);
         }
         public static bool TryEvaluate(HydcalcCurve curve, HydcalcCurve inlet, int stages, int rpm, double ratio,
-            double flow, HydcalcSizingOptions options, out double head, out double efficiency, out double npshr, double viscosityCst = 1)
+            double flow, HydcalcSizingOptions options, out double head, out double efficiency, out double npshr,
+            double viscosityCst = 1, double? firstStageRatio = null)
         {
             head = efficiency = npshr = double.NaN;
-            if (!TryHead(curve, inlet, stages, rpm, ratio, flow, out head, viscosityCst)) return false;
+            if (!TryHead(curve, inlet, stages, rpm, ratio, flow, out head, viscosityCst, firstStageRatio)) return false;
             double mainHead, mainEfficiency;
             if (!StageHead(curve, rpm, ratio, flow, viscosityCst, out mainHead) ||
                 !StageEfficiency(curve, rpm, ratio, flow, viscosityCst, out mainEfficiency)) return false;
             double headOverEfficiency = (stages - (inlet == null ? 0 : 1)) * mainHead / mainEfficiency;
+            var inletRatio = firstStageRatio ?? FirstStageRatio(inlet, ratio);
             if (inlet != null)
             {
                 double inletHead, inletEfficiency;
-                if (!StageHead(inlet, rpm, ratio, flow, viscosityCst, out inletHead) ||
-                    !StageEfficiency(inlet, rpm, ratio, flow, viscosityCst, out inletEfficiency)) return false;
+                if (!StageHead(inlet, rpm, inletRatio, flow, viscosityCst, out inletHead) ||
+                    !StageEfficiency(inlet, rpm, inletRatio, flow, viscosityCst, out inletEfficiency)) return false;
                 headOverEfficiency += inletHead / inletEfficiency;
             }
             efficiency = head / headOverEfficiency;
-            return TryNpshr(inlet ?? curve, rpm, ratio, flow, options, viscosityCst, out npshr) &&
+            return TryNpshr(inlet ?? curve, rpm, inletRatio, flow, options, viscosityCst, out npshr) &&
                 Finite(efficiency) && efficiency > 0 && efficiency <= 100;
         }
 

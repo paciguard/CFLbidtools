@@ -1,11 +1,13 @@
 import { fillReport } from './pump-report.js';
 import { supportsProjectFolders, chooseDirectory, storedFolder, checkDirectory, savePdf } from './pdf-files.js';
 import { mountBatch, samePump, dutyKey } from './pump-batch.js';
+import { pumpModelCatalog, matchingModel } from './pump-model-link.js';
 
 const $ = (selector) => document.querySelector(selector);
 const number = (value, digits = 2) => value == null ? '—' : value.toLocaleString('en-US', { maximumFractionDigits: digits });
 const form = $('#duty-form');
 const fields = form.elements;
+const selectionStatus = $('#selection-status');
 const projectForm = $('#submission-details-form');
 const draftKey = sessionStorage.getItem('cfl.exportDraft') ??
   'draft:' + [...crypto.getRandomValues(new Uint32Array(4))].join('-');
@@ -70,6 +72,31 @@ let catalogRating, ratingLoading = false, selectedRow;
 const ratingForm = $('#rating-form');
 let catalogPage = 1, catalogLoaded = false, installPrompt;
 let pumpOptionsReady = false, pumpOptionsLoad;
+let modelViewer, modelMatch, modelContext;
+const modelButton = $('#open-pump-model');
+
+async function openModels() {
+  try {
+    modelViewer ??= import('./pump-model-viewer.js').then(module => module.mountPumpModels($('#models')))
+      .catch(error => { modelViewer = undefined; throw error; });
+    (await modelViewer).open(modelContext);
+  } catch (error) {
+    $('#model-status').textContent = '无法打开三维预览。请检查应用文件或浏览器的 WebGL 支持。';
+    $('#model-status').hidden = false;
+    console.error(error);
+  }
+}
+
+modelButton.onclick = () => {
+  if (!selected || !modelMatch) return;
+  modelContext = { id: modelMatch.id, title: selected.modelSeries + ' ' + selected.size };
+  location.hash = 'models';
+};
+
+$('[data-view="models"]').addEventListener('click', () => {
+  modelContext = undefined;
+  if (location.hash === '#models') openModels();
+});
 
 class PumpConnectionError extends Error {}
 
@@ -126,7 +153,7 @@ function announce(message = '') {
 function showView() {
   const hash = location.hash.slice(1);
   const exited = new URLSearchParams(location.search).has('exited');
-  const view = exited ? 'exited' : ['pumps', 'catalog', 'submissions'].includes(hash) ? hash : 'pumps';
+  const view = exited ? 'exited' : ['pumps', 'catalog', 'submissions', 'models'].includes(hash) ? hash : 'pumps';
   $('.masthead').hidden = exited;
   for (const panel of document.querySelectorAll('main')) panel.hidden = panel.id !== view;
   for (const link of document.querySelectorAll('nav a')) {
@@ -134,6 +161,7 @@ function showView() {
     else link.removeAttribute('aria-current');
   }
   if (view === 'catalog' && !catalogLoaded) loadCatalog();
+  if (view === 'models') openModels();
   if (view === 'submissions') {
     const frame = $('#submission-frame');
     if (!frame.getAttribute('src')) frame.src = '/submissions.html';
@@ -163,7 +191,7 @@ function loadPumpOptions() {
       }
       fields.clearance.querySelector('option[value="Hot"]').textContent =
         options.hotClearanceAvailable ? 'Hot' : 'Hot（暂无曲线）';
-      syncXSubtype();
+      syncDutyOptions();
       setPumpConnection(true);
       return true;
     } catch (error) {
@@ -186,6 +214,8 @@ window.addEventListener('DOMContentLoaded', () => window.lucide?.createIcons());
 
 function clearDetails() {
   selected = undefined;
+  modelMatch = undefined;
+  modelButton.hidden = true;
   catalogRating = undefined;
   selectedRow = undefined;
   ratingLoading = false;
@@ -196,6 +226,7 @@ function clearDetails() {
   $('#selection-subtitle').textContent = '';
   $('#selection-original').textContent = '';
   $('#selection-original').hidden = true;
+  setSelectionStatus('');
   $('#metrics').hidden = true;
   ratingForm.hidden = true;
   $('#rating-status').textContent = '';
@@ -206,11 +237,21 @@ function clearDetails() {
   $('#plots').replaceChildren();
 }
 
-function syncXSubtype() {
+function supportsFirstStageSuction({ family, apiType }) {
+  return (!apiType || ['BB4', 'BB5'].includes(apiType)) &&
+    (!family || ['XMB', 'XMC', 'XMD', 'XMR', 'MB', 'MC', 'MD', 'GSG'].includes(family));
+}
+
+function syncDutyOptions() {
   const isX = fields.family.value === 'X';
   $('#x-subtype-label').hidden = !isX;
   fields.xSubtype.disabled = !isX;
   if (!isX) fields.xSubtype.value = '';
+  if (!fields.firstStageSuction) return;
+  const multistage = supportsFirstStageSuction({ family: fields.family.value, apiType: fields.apiType.value });
+  $('#first-stage-suction-label').hidden = !multistage;
+  fields.firstStageSuction.disabled = !multistage;
+  if (!multistage) fields.firstStageSuction.value = '';
 }
 
 function invalidateSelection() {
@@ -225,17 +266,17 @@ function invalidateSelection() {
   $('#empty').hidden = false;
 }
 
-fields.family.addEventListener('change', () => {
-  const wasX = !fields.xSubtype.disabled;
-  syncXSubtype();
-  if (wasX !== !fields.xSubtype.disabled) invalidateSelection();
-});
-fields.xSubtype.addEventListener('change', invalidateSelection);
-fields.stages.addEventListener('change', invalidateSelection);
-fields.clearance.addEventListener('change', invalidateSelection);
+for (const field of [fields.family, fields.apiType]) {
+  field.addEventListener('change', () => {
+    syncDutyOptions();
+    invalidateSelection();
+  });
+}
+for (const field of [fields.xSubtype, fields.stages, fields.clearance, fields.firstStageSuction])
+  field?.addEventListener('change', invalidateSelection);
 
 const readDuty = () => Object.fromEntries([...new FormData(form)].filter(([, value]) => value !== '')
-    .map(([key, value]) => [key, ['family', 'apiType', 'xSubtype', 'clearance'].includes(key) ? value : Number(value)]));
+    .map(([key, value]) => [key, ['family', 'apiType', 'xSubtype', 'clearance', 'firstStageSuction'].includes(key) ? value : Number(value)]));
 const viscous = duty => duty.viscosityCp != null && duty.viscosityCp * 1000 / duty.density > 1;
 
 form.addEventListener('submit', async (event) => {
@@ -256,7 +297,8 @@ form.addEventListener('submit', async (event) => {
     previousDuty = duty;
     $('#count').textContent = results.length + ' 个结果';
     $('#empty').hidden = results.length > 0;
-    const restrictions = [duty.stages != null && duty.stages + ' 级', duty.clearance].filter(Boolean).join(' / ');
+    const restrictions = [duty.stages != null && duty.stages + ' 级', duty.clearance,
+      duty.firstStageSuction === 'Double' && '首级双吸'].filter(Boolean).join(' / ');
     $('#empty').textContent = restrictions
       ? '当前工况在指定条件（' + restrictions + '）下无匹配泵型。'
       : viscous(duty)
@@ -265,7 +307,7 @@ form.addEventListener('submit', async (event) => {
     for (const pump of results) {
       const row = document.createElement('tr');
       row.setAttribute('aria-selected', 'false');
-      const name = pump.modelSeries + ' ' + pump.size;
+      const name = pump.modelSeries + ' ' + pump.size + (pump.trimPerformanceEstimated ? '（估算）' : '');
       const first = document.createElement('td');
       const button = text('button', name);
       button.type = 'button';
@@ -291,19 +333,28 @@ form.addEventListener('submit', async (event) => {
 function showPump(pump, row, duty) {
   clearDetails();
   catalogRating = selected = pump;
+  pumpModelCatalog().then(({ models }) => {
+    if (catalogRating !== pump) return;
+    modelMatch = matchingModel(models, pump);
+    modelButton.hidden = !modelMatch;
+  }).catch(() => {});
   selectedRow = row;
   $('#results tr[aria-selected="true"]')?.setAttribute('aria-selected', 'false');
   row.setAttribute('aria-selected', 'true');
   $('#selection-title').textContent = pump.modelSeries + ' ' + pump.size;
-  const limits = pump.stageLimits;
-  const range = limits && (limits.minimum === limits.maximum ? limits.minimum : limits.minimum + '–' + limits.maximum);
-  $('#selection-subtitle').textContent = [pump.apiType, pump.stages + ' 级', pump.rpm + ' rpm',
-    range && '目录级数 ' + range, pump.clearance && '间隙 ' + pump.clearance,
-    pump.flowType && '流型 ' + pump.flowType, pump.group && '水力组 ' + pump.group, pump.curve].filter(Boolean).join(' · ');
+  const stageCurves = pump.firstStageCurve
+    ? '第一级 ' + pump.firstStageCurve + (pump.firstStageDiameterMm != null ? ' (Ø' + number(pump.firstStageDiameterMm) + ' mm)' : '') +
+      ' · 第 ' + (pump.stages === 2 ? '2' : '2–' + pump.stages) + ' 级 ' + pump.laterStageCurve
+    : pump.curve.startsWith('BB4_LO_') && pump.stages > 1 ? pump.curve + ' · 各级同一水力及叶轮直径' : pump.curve;
+  $('#selection-subtitle').textContent = [pump.apiType, pump.impellerArrangement === 'In-line only' && '仅串列',
+    pump.stages + ' 级', pump.rpm + ' rpm',
+    pump.clearance && '间隙 ' + pump.clearance,
+    pump.flowType && '流型 ' + pump.flowType, pump.group && '水力组 ' + pump.group, stageCurves].filter(Boolean).join(' · ');
   const source = pump.sourceRpm ? [
     (pump.sourcePage ? '原图第 ' + pump.sourcePage + ' 页' : '原图') + ' · ' + pump.sourceRpm + ' rpm',
     pump.sourceRpm !== pump.rpm && '已换算转速',
     pump.interpolatedTrim && '叶轮直径为插值',
+    pump.trimPerformanceEstimated ? '' :
     pump.npshrSource === 'affinity-estimated' ? 'NPSHr 按相似定律估算，需向厂家核实' :
     pump.npshrSource === 'pdf-shared' ? '共用 NPSHr 曲线，需核实所选叶轮' : 'NPSHr 估算，需向厂家核实'
   ].filter(Boolean).join(' · ') : '';
@@ -318,7 +369,20 @@ function showPump(pump, row, duty) {
   loadRating(duty, samePump(pump, saved) ? saved.ratingOverride : undefined);
 }
 
+function setSelectionStatus(note) {
+  if (!selectionStatus) return;
+  selectionStatus.textContent = note ? '选型状态：' + note : '';
+  selectionStatus.hidden = !note;
+}
+
 function renderRating(pump, duty) {
+  setSelectionStatus([
+    pump.trimPerformanceEstimated ? '切割叶轮性能为初选估算，需向厂家核实' :
+      pump.sharedHydraulicApiType ? '共用水力曲线，需向厂家核实' :
+      pump.sourceRpm ? '请核实叶轮切割直径及 NPSHr' :
+      viscous(duty) ? '黏度修正为估算，需核实 NPSHr' : '',
+    pump.ratingOverride && '已手动修正，需核实参数'
+  ].filter(Boolean).join('；'));
   const ratingField = (key, label) => {
     const input = document.createElement('input');
     input.type = 'number';
@@ -336,11 +400,14 @@ function renderRating(pump, duty) {
   };
   $('#metrics').replaceChildren(...[
     ['额定流量', number(duty.flow) + ' m³/h'], ['扬程（要求 / 实际）', number(duty.head) + ' / ' + number(pump.head) + ' m'],
-    ['最小 / 额定 / 最大叶轮', [pump.minDiameter, pump.diameter, pump.maxDiameter].map(x => number(x)).join(' / ') + ' mm'],
+    [pump.firstStageCurve ? '后级叶轮（最小 / 额定 / 最大）' : '最小 / 额定 / 最大叶轮',
+      [pump.minDiameter, pump.diameter, pump.maxDiameter].map(x => number(x)).join(' / ') + ' mm'],
     ['轴功率 / 推荐电机', number(pump.power) + ' / ' + number(pump.motorKw) + ' kW'],
     ratingField('efficiency', '效率 (%)'),
-    ratingField('npshr', !pump.ratingOverride?.npshr && (pump.sourceRpm || viscous(duty)) ? 'NPSHr（估算, m）' : 'NPSHr (m)'),
-    ['吸入型式', pump.suction || '—'], ['布置方式', pump.orientation || '—']
+    ratingField('npshr', !pump.ratingOverride?.npshr && (pump.sourceRpm || viscous(duty)) ? 'NPSHr（估算, m）' :
+      pump.firstStageCurve ? 'NPSHr（第一级, m）' : 'NPSHr (m)'),
+    [['BB4', 'BB5'].includes(pump.apiType) ? '首级吸入型式' : '吸入型式', pump.suction || '—'],
+    ['布置方式', pump.orientation || '—']
   ].map(([label, value]) => {
     const field = document.createElement('div');
     const definition = document.createElement('dd');
@@ -552,6 +619,7 @@ function withProjectDetails(item) {
 }
 
 const batch = mountBatch({
+  supportsFirstStageSuction,
   readItem() {
     if (!form.reportValidity()) return null;
     if (!projectForm.checkValidity()) { $('#submission-details').open = true; projectForm.reportValidity(); return null; }
@@ -565,7 +633,7 @@ const batch = mountBatch({
     if (!projectForm.elements.client.value && item.details.client) projectForm.elements.client.value = item.details.client;
     projectForm.oninput();
     for (const input of fields) if (input.name) input.value = item.duty[input.name] ?? '';
-    syncXSubtype();
+    syncDutyOptions();
     invalidateSelection();
     if (!batch.needsReview()) form.requestSubmit();
   },

@@ -3,15 +3,27 @@
 ## Version log
 
 Open **版本记录** in the workbench header to see the current application version,
-build number, release notes, and the recent committed changes included at build
+build number, release history, and the committed changes included at build
 time. The log is bundled with the app and does not need Git or a GitHub connection
 at runtime. Builds without Git history still show the version and release notes.
+The log counts application lines and total project lines from the source tree
+at build time. The total includes tests, development tools, and build files.
+Counts include blank lines and comments but exclude data files, bundled
+third-party libraries, dependencies, and generated build output.
+
+In Visual Studio, open the **Version Log** folder in Solution Explorer to edit
+the notes or version. Build, Rebuild, and Publish compile the log into the
+workbench. The Windows installer and Android package use the same build targets.
+No separate version-log tool is needed.
 
 For a release, update the version and increment the mobile build number in
-`build/WorkbenchVersion.props`, then add a release note to [CHANGELOG.md](CHANGELOG.md).
-Normal builds do not change those numbers. At build time the project records up
-to 60 recent Git commit summaries and short IDs. Commit messages are the automatic
-revision notes; uncommitted edits are not included in that list.
+`build/WorkbenchVersion.props`, then add a section to [CHANGELOG.md](CHANGELOG.md)
+using `## version | YYYY-MM-DD | build | commit` and a bulleted list of changes.
+Leave the build and commit fields blank if unknown. Historical dates are from
+the recorded commits or archived APKs. Normal builds do not change version numbers.
+The separate source-revision table captures the Git history reachable from the
+built revision that touches this project, with dates and short commit IDs.
+Uncommitted changes belong in the Unreleased row.
 
 The browser workbench combines Pump Selection Tools with the SDOCtools
 submission module. From the pump selection screen, **提交资料** opens ZTools
@@ -195,21 +207,46 @@ edited BB2 register, staging catalog, bundled `CurveNumbers.json`, and
 
 The BB3 SCSK drawings are under XDA; the original MSD and MSD2 series are
 unchanged. Each BB4 LO drawing has one hydraulic record and one curve number.
-XMC and XMD use it under BB4. XMR can also select and rate it under BB5,
-with the result, plots and PDF marked as shared BB4 hydraulics for preliminary
-selection. The native XMR curves are unchanged. Final XMR performance and
-mechanical limits must be confirmed for the actual pump by the manufacturer.
+XMC, XMD and XMR can use the LO record for all stages of an identical-stage
+selection: the same hydraulic and diameter are used for stage 1 through N.
+For a mixed-stage configuration the LO curve can only be used for stages
+2–N, and that combination must wait for a confirmed native MC, MD, or GSG
+first-stage pairing. Matching flow ranges alone do not establish compatibility;
+the rated point must lie inside both stages' valid data at the same operating
+flow and speed. The original trace data and both curve numbers are retained.
 The numeric suffix continues the existing sequence for
 each API type, in register row order. The library keeps the original drawing
 reference, filename, impeller traces, and any unresolved data issues.
 
-The preliminary selector uses the published RPM and maximum-impeller data
-only. It enforces the marked minimum flow, available trace domains, NPSH margin,
-and allowed stage counts. Head and shaft power scale with the number of
-identical stages; NPSHr does not. BB4 uses the source's 3–15 stage range plus
-any explicitly listed exceptions. Unknown stage basis, conflicting identities,
-or flagged engineering data remain in the library but cannot be selected.
-The source does not provide a validated lower-trim, clearance, or viscosity model.
+Identical-stage selection uses published RPM, minimum flow and stage limits.
+Head and shaft power scale with stage count; NPSHr does not. BB3 remains
+maximum-diameter only. BB4 LO keeps the measured maximum diameter and can
+estimate trims between its measured minimum and maximum head curves. Trim
+efficiency uses the lower of the plotted and power-derived values at the
+corresponding full-impeller flow. Estimated NPSHr uses the larger reference
+value at the duty and corresponding flows without extrapolation. These
+estimates require vendor confirmation. The LO register stores the source's
+3–15 stage range plus any listed exceptions. Unknown stage basis, conflicting
+identities, or flagged engineering data remain in the library but cannot be selected.
+
+For native BB4/BB5 records, a distinct suction impeller can be used only when
+it is marked as a suction impeller and linked to the same pump property with
+the same construction and clearance. A drawing suffix alone is not a pairing.
+The main form's **首级吸入型式** defaults to single suction for BB4 and BB5.
+Choose **双吸** to require a catalog-linked double-suction inlet with
+single-suction later stages. If none matches, there is no single-suction
+fallback. The choice is stored for each batch item.
+The first stage uses its own diameter range and the later-stage diameter is
+solved separately. A fixed-diameter first stage stays at its published
+diameter. With an inlet trim range the selector tries the largest supported
+inlet first, then smaller candidates if necessary. The selection evaluates
+both hydraulic curves at the same total flow
+and speed. Total head and shaft power are summed; total efficiency is total
+hydraulic power divided by total shaft power. NPSHr comes only from the first
+stage and is checked against the entered NPSHa with the existing margin.
+The selection header identifies the first- and later-stage curves separately.
+The selection status is shown on screen, not in the curve PDF or print report.
+GSG (XMR / BB5) is marked in-line only in the library, results, and report.
 
 Build the bundled resource with `scripts/import-bb34-registers.py`, passing
 the directory containing the BB3 and BB4 register/extraction folders, the

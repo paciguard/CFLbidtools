@@ -146,6 +146,8 @@ namespace PumpSelectionTools
         public string Family { get { return Header.Length > 0 ? Header[0] : ""; } }
         public string Size { get { return Header.Length > 1 ? Header[1] : ""; } }
         public string Variant { get { return Header.Length > 2 ? Header[2] : ""; } }
+        public bool IsFirstStageOnly => Metadata.TryGetValue("AddInfo", out var info) &&
+            info.Contains("(SuctionImpeller=suction)", StringComparison.OrdinalIgnoreCase);
         public bool IsDoubleSuction => Header.Length > 3 && Header[3].Equals("double", StringComparison.OrdinalIgnoreCase);
         public HydcalcClearance? Clearance => Header.Length > 5 ? HydcalcClearances.Read(Header[5]) : null;
         public double? Rpm { get { return HeaderNumber(8, 60); } }
