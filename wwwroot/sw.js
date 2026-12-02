@@ -1,8 +1,8 @@
-const cacheName = 'cfl-workbench-41';
+const cacheName = 'cfl-workbench-67';
 const shell = ['/', '/workbench.css', '/workbench.js', '/lucide.min.js', '/app.webmanifest',
   '/favicon.ico', '/icon-192.png', '/icon-512.png', '/sdoc-assets/cfl-logo.jpg', '/pump-report.js', '/pdf-files.js',
   '/pump-batch.js', '/mobile-offline.js', '/version-log.js', '/version-log.css', '/pump-model.css',
-  '/pump-model-link.js', '/pump-model-viewer.js'];
+  '/pump-model-link.js', '/pump-model-viewer.js', '/pump-unit-plans.js', '/pump-models/dimension-references.json'];
 
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(cacheName).then(cache =>

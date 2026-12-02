@@ -1,6 +1,8 @@
 (() => {
   if (!window.CflDevice?.request) return;
   if (window === parent) {
+    if (window.CflDevice.quitWorkbench)
+      window.cflOfflineQuit = () => window.CflDevice.quitWorkbench();
     let sequence = 0;
     const pending = new Map();
     window.cflOfflineCall = (path, data, save) => new Promise((resolve, reject) => {

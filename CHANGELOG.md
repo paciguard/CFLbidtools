@@ -1,5 +1,56 @@
 # CFL Engineering Workbench version log
 
+## Unreleased | 2026-12-02
+
+- Added a pump model filter after the series selector, including batch selection and curve exports. Applied viscosity correction to selectable A and APP digitized curves, including their plotted head, efficiency, power, and estimated NPSHr.
+
+- Removed the obsolete MZA pump-end bulkhead and extended the two tray channels and sloped drip tray to the front web. The baseplate drain now exits at the front; the pump and Plan 23 + M piping stay in place.
+
+- Continued the full longitudinal MZA side-channel section to both frame ends. Both flanges now extend with the web, while the rail mounting-hole geometry and overall footprint stay fixed.
+
+- Replaced the MZA frame's flat outer end plates with U-section front and rear cross-channels. The P5400 outline, original equipment positions and front drain access are preserved.
+
+- Kept both MZA side channels at the 2100 mm Inventor length and replaced its LK1 bearing pedestal in the P5400 preview with the original LK2 top plate and two support webs. The pump-side foot and piping stay in place.
+
+- Matched the MZA baseplate preview's nominal outer frame to the P5400 Inventor workbook (2100 × 1065 mm with 140 mm rails), retaining the original MZA mounting geometry and archived P5400 unit and pipe positions.
+
+- Added an in-place P5400 baseplate swap for the SolidWorks MZA100-2200 / 200L (3-071 2037G). The alternative aligns to the archived pump pads without moving the pump, motor, cooler or Plan 23 + M piping. The viewer flags unchecked mounting interfaces; both native MZA samples remain available as standalone references.
+
+- Restored the 12 grout openings and 24 vent openings on the archived P5400 deck from the Inventor assembly features. Recorded Ø108 × 4 as the normal grout sleeve size and Ø76 × 4 for limited clearance only.
+
+- Added an archived ZA100-2200 P5400 unit preview with the saved baseplate, WDK9045 cooler, Plan 23 and project M tubing. Verified both physical motor support plates are present and excluded the two hidden construction surfaces.
+
+- Added pump-unit selectors for API 682 flushing, seal support, and project cooling in the 3D viewer. Saved choices are kept separate from verified routing.
+
+- Expanded the verified bare-shaft library across ZA7, ZE8, ZE10, and ZF10. ZE8 uses f without a fan and f* with a fan; ZE10 and ZF10 use f* for all supported cooling options. Shaft-positioned variants are checked for locating-register engagement and solid interference.
+
+- Added Pumps0 casing and cover assemblies and bare-shaft exterior configurations after checking the workbook dimensions, mating geometry, and Inventor solid interference. The viewer distinguishes web-only placements from saved Inventor subassemblies.
+
+- Generated the remaining matched Pumps0 previews. When Inventor cannot write an iPart member, the exporter can save its calculated native solid as a separate part after verifying the row, volume, face count, and bounds. The viewer identifies these standalone copies.
+
+- Matched original Pumps0 parts by engineering pump size, bearing frame, API edition, and BOM drawing number. Added a parts register with the matching bare-shaft workbook dimensions and separate original CAD previews.
+
+- Matched three saved ZA assemblies to API 7 and four ZF project assemblies to their API 10 wet-end drawings. Added a separate native-fit-checked ZE8 150-3500 casing and cover subassembly.
+
+- Restricted standard 3D choices to ZA API 7, ZE API 8/10 and ZF API 10. Untagged and other-edition models remain in the archive.
+
+- Separated pump series, API edition, engineering size, and bearing unit in the 3D picker. QWL, QFL and QSL show cooling descriptions and missing models are not selectable.
+
+- Regenerated missing ZA, ZE and ZF casings and covers from their original Inventor iPart factory rows. The viewer identifies the originating Excel row and keeps these parts separate from verified assemblies.
+- Linked the ZA, ZE and ZF bare-shaft workbooks to the saved pump configurations by size and bearing frame. Dimensional references and unresolved matches are shown without changing CAD placements.
+- Fixed loading of saved assemblies with unnamed CAD occurrences, including ZF100-3500.
+- Removed temporary catalog-based 3D layouts. The viewer lists saved CAD assemblies and source parts only.
+- Recovered saved ZA40-2250 and ZA150-3315 assembly placements from Inventor archives. Cross-checked both casing and cover drawing numbers against the pump BOM.
+- Imported the ZE80-2315 API 8 STEP geometry as separate components, retaining saved placements and verifying the casing, cover, and bearing-frame identity.
+- Added the archived ZF25-2200 API 10 bearing subassembly. The QFL, QWL, and ZFL files have identical saved geometry and are grouped as one reference.
+- Added pump-level previews from saved ZA, ZE8 jacketed, and ZE/ZF project assemblies. Project assemblies without an edition marker are labeled separately.
+- Separated ZE8 and ZE10 part views and Z8/Z10 bearing-frame views. Pump assemblies show their casing, cover, and bearing-frame identity without substituting other editions.
+
+## 1.2.17 | 2026-11-30 | 21
+
+- Added English and Simplified Chinese options for individual and batch pump-curve PDFs. Plot titles, axes, legends, and data-sheet labels use the chosen language and a bundled Unicode font.
+- Fixed the Android Quit button by using a native confirmation that closes the offline workbench without deleting saved projects.
+
 ## 1.2.16 | 2026-11-29 | 19
 
 - Expanded the 3D preview to ZA, ZE, and ZF casing and cover references, and to verified bearing-frame and drain subassemblies. Standalone components are not presented as complete pumps.

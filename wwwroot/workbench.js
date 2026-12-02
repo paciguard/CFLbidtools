@@ -17,6 +17,16 @@ let directoryVersion = 0;
 let exporting = false;
 const folderStatus = $('#selection-folder-status');
 const exportStatus = $('#curve-export-status');
+const pdfLanguageControls = [...document.querySelectorAll('.curve-pdf-language')];
+let pdfLanguage = localStorage.getItem('cfl.curvePdfLanguage') === 'zh' ? 'zh' : 'en';
+for (const control of pdfLanguageControls) {
+  control.value = pdfLanguage;
+  control.onchange = () => {
+    pdfLanguage = control.value;
+    localStorage.setItem('cfl.curvePdfLanguage', pdfLanguage);
+    for (const setting of pdfLanguageControls) setting.value = pdfLanguage;
+  };
+}
 try {
   const projectFields = JSON.parse(sessionStorage.getItem('cfl.projectFields') || '{}');
   for (const [name, value] of Object.entries(projectFields))
@@ -72,6 +82,8 @@ let catalogRating, ratingLoading = false, selectedRow;
 const ratingForm = $('#rating-form');
 let catalogPage = 1, catalogLoaded = false, installPrompt;
 let pumpOptionsReady = false, pumpOptionsLoad;
+let pumpSizes = {};
+const sizeOrder = new Intl.Collator('zh-CN', { numeric: true });
 let modelViewer, modelMatch, modelContext;
 const modelButton = $('#open-pump-model');
 
@@ -191,6 +203,7 @@ function loadPumpOptions() {
       }
       fields.clearance.querySelector('option[value="Hot"]').textContent =
         options.hotClearanceAvailable ? 'Hot' : 'Hot（暂无曲线）';
+      pumpSizes = options.sizes ?? {};
       syncDutyOptions();
       setPumpConnection(true);
       return true;
@@ -242,7 +255,11 @@ function supportsFirstStageSuction({ family, apiType }) {
     (!family || ['XMB', 'XMC', 'XMD', 'XMR', 'MB', 'MC', 'MD', 'GSG'].includes(family));
 }
 
-function syncDutyOptions() {
+function syncDutyOptions(wantedSize = fields.size.value) {
+  const sizes = Object.hasOwn(pumpSizes, fields.family.value) ? pumpSizes[fields.family.value] : [];
+  fields.size.replaceChildren(new Option('全部型号', ''), ...[...sizes].sort(sizeOrder.compare).map(size => new Option(size)));
+  fields.size.value = sizes.includes(wantedSize) ? wantedSize : '';
+  fields.size.disabled = !sizes.length;
   const isX = fields.family.value === 'X';
   $('#x-subtype-label').hidden = !isX;
   fields.xSubtype.disabled = !isX;
@@ -268,15 +285,15 @@ function invalidateSelection() {
 
 for (const field of [fields.family, fields.apiType]) {
   field.addEventListener('change', () => {
-    syncDutyOptions();
+    syncDutyOptions(field === fields.family ? '' : fields.size.value);
     invalidateSelection();
   });
 }
-for (const field of [fields.xSubtype, fields.stages, fields.clearance, fields.firstStageSuction])
+for (const field of [fields.size, fields.xSubtype, fields.stages, fields.clearance, fields.firstStageSuction])
   field?.addEventListener('change', invalidateSelection);
 
 const readDuty = () => Object.fromEntries([...new FormData(form)].filter(([, value]) => value !== '')
-    .map(([key, value]) => [key, ['family', 'apiType', 'xSubtype', 'clearance', 'firstStageSuction'].includes(key) ? value : Number(value)]));
+    .map(([key, value]) => [key, ['family', 'size', 'apiType', 'xSubtype', 'clearance', 'firstStageSuction'].includes(key) ? value : Number(value)]));
 const viscous = duty => duty.viscosityCp != null && duty.viscosityCp * 1000 / duty.density > 1;
 
 form.addEventListener('submit', async (event) => {
@@ -297,7 +314,7 @@ form.addEventListener('submit', async (event) => {
     previousDuty = duty;
     $('#count').textContent = results.length + ' 个结果';
     $('#empty').hidden = results.length > 0;
-    const restrictions = [duty.stages != null && duty.stages + ' 级', duty.clearance,
+    const restrictions = [duty.size && '型号 ' + duty.size, duty.stages != null && duty.stages + ' 级', duty.clearance,
       duty.firstStageSuction === 'Double' && '首级双吸'].filter(Boolean).join(' / ');
     $('#empty').textContent = restrictions
       ? '当前工况在指定条件（' + restrictions + '）下无匹配泵型。'
@@ -379,8 +396,8 @@ function renderRating(pump, duty) {
   setSelectionStatus([
     pump.trimPerformanceEstimated ? '切割叶轮性能为初选估算，需向厂家核实' :
       pump.sharedHydraulicApiType ? '共用水力曲线，需向厂家核实' :
-      pump.sourceRpm ? '请核实叶轮切割直径及 NPSHr' :
-      viscous(duty) ? '黏度修正为估算，需核实 NPSHr' : '',
+      pump.sourceRpm ? '请核实叶轮切割直径及 NPSHr' : '',
+    viscous(duty) && '黏度修正为估算，需核实 NPSHr',
     pump.ratingOverride && '已手动修正，需核实参数'
   ].filter(Boolean).join('；'));
   const ratingField = (key, label) => {
@@ -487,7 +504,6 @@ window.addEventListener('beforeprint', () => {
   fillReport($('#pump-report'), printData.pump, printData.duty, printData.report,
     new FormData($('#submission-details-form')));
 });
-$('#print').onclick = () => window.cflOfflineSave ? $('#export-curve').click() : window.print();
 const exportRequest = (path, data) => fetch(path, { method: 'POST',
   headers: { 'Content-Type': 'application/json', 'X-CFL-Request': '1' }, body: JSON.stringify(data) });
 
@@ -514,6 +530,7 @@ function downloadBlob({ name, blob }) {
 
 async function exportCurves(items, count) {
   if (exporting) throw new Error('另一个导出正在进行。');
+  items = items.map(item => ({ ...item, language: pdfLanguage }));
   exporting = true;
   $('#export-curve').disabled = true;
   $('#selection-folder').disabled = true;
@@ -579,19 +596,44 @@ function showExportStatus(message = '', isError = false) {
   exportStatus.classList.toggle('is-error', isError);
 }
 
-$('#export-curve').onclick = async () => {
-  if (!printData || ratingLoading || exporting) return;
+function currentCurveExport() {
+  if (!printData || ratingLoading || exporting) return null;
   if (!projectForm.checkValidity()) {
     showExportStatus('请先核对项目基本信息。', true);
     $('#submission-details').open = true;
     projectForm.reportValidity();
-    return;
+    return null;
   }
   const { pump, duty } = printData;
+  return { duty, index: pump.index, details: projectDetails(), ratingOverride: pump.ratingOverride };
+}
+
+$('#print').onclick = async () => {
+  if (window.cflOfflineSave) { $('#export-curve').click(); return; }
+  const item = currentCurveExport();
+  if (!item) return;
+  const preview = window.open('about:blank', '_blank');
+  if (!preview) { showExportStatus('请允许弹出窗口，或使用导出 PDF。', true); return; }
+  preview.opener = null;
+  showExportStatus('正在生成打印用 PDF…');
+  try {
+    const { blob } = await downloadExport(await exportRequest('/api/pumps/export-pdf', { ...item, language: pdfLanguage }), 'Curve.pdf');
+    const url = URL.createObjectURL(blob);
+    preview.location.replace(url);
+    setTimeout(() => URL.revokeObjectURL(url), 5 * 60 * 1000);
+    showExportStatus('');
+  } catch (error) {
+    preview.close();
+    showExportStatus(error.message, true);
+  }
+};
+
+$('#export-curve').onclick = async () => {
+  const item = currentCurveExport();
+  if (!item) return;
   showExportStatus('正在导出 PDF…');
   try {
-    showExportStatus(await exportCurves([{ duty, index: pump.index, details: projectDetails(),
-      ratingOverride: pump.ratingOverride }], itemCount()));
+    showExportStatus(await exportCurves([item], itemCount()));
   } catch (error) {
     showExportStatus(error.name === 'AbortError' ? '已取消导出，未保存 PDF。' : error.message, error.name !== 'AbortError');
   }
@@ -633,7 +675,7 @@ const batch = mountBatch({
     if (!projectForm.elements.client.value && item.details.client) projectForm.elements.client.value = item.details.client;
     projectForm.oninput();
     for (const input of fields) if (input.name) input.value = item.duty[input.name] ?? '';
-    syncDutyOptions();
+    syncDutyOptions(item.duty.size ?? '');
     invalidateSelection();
     if (!batch.needsReview()) form.requestSubmit();
   },
@@ -723,6 +765,7 @@ $('#install').onclick = async () => {
   $('#install').hidden = true;
 };
 $('#exit').onclick = () => {
+  if (window.cflOfflineQuit) { window.cflOfflineQuit(); return; }
   if (!window.confirm('退出工作台？已保存的项目会保留，未保存的输入将丢失。')) return;
   sessionStorage.removeItem('cfl.selectedDuty');
   sessionStorage.removeItem('cfl.projectFields');

@@ -1,14 +1,18 @@
+[CmdletBinding(DefaultParameterSetName='Parts')]
 param(
-    [Parameter(Mandatory=$true)][string]$Plan,
+    [Parameter(Mandatory=$true, ParameterSetName='Parts')][string]$Plan,
+    [Parameter(Mandatory=$true, ParameterSetName='Step')][string]$StepSource,
+    [Parameter(Mandatory=$true, ParameterSetName='Step')][string]$StepSha256,
     [Parameter(Mandatory=$true)][string]$Output,
     [string]$Interop = 'C:\Program Files\Autodesk\Inventor 2022\Bin\Public Assemblies\Autodesk.Inventor.Interop.dll',
-    [switch]$ContinueOnError
+    [switch]$ContinueOnError,
+    [Parameter(ParameterSetName='Parts')][switch]$ActivateMemberFirst
 )
 $ErrorActionPreference = 'Stop'
 [Reflection.Assembly]::LoadFrom($Interop) | Out-Null
 Add-Type -Path (Join-Path $PSScriptRoot 'InventorMesh.cs') -ReferencedAssemblies $Interop
 New-Item -Path $Output -ItemType Directory -Force | Out-Null
-$parts = ConvertFrom-Json -InputObject (Get-Content -LiteralPath $Plan -Raw -Encoding UTF8)
+if ($Plan) { $parts = ConvertFrom-Json -InputObject (Get-Content -LiteralPath $Plan -Raw -Encoding UTF8) }
 if (Get-Process -Name Inventor -ErrorAction SilentlyContinue) {
     throw 'Close Inventor before starting the isolated CAD exporter.'
 }
@@ -32,6 +36,19 @@ try {
     }
     $exporter = [CflPump3D.InventorMesh]::new($app)
     $copies = Join-Path ([IO.Path]::GetTempPath()) ('Cfl3D-' + [guid]::NewGuid().ToString('N').Substring(0,8))
+    if ($StepSource) {
+        New-Item -Path $copies -ItemType Directory -Force | Out-Null
+        $temporaryStep = Join-Path $copies ([IO.Path]::GetFileName($StepSource))
+        Copy-Item -LiteralPath $StepSource -Destination $temporaryStep
+        $sha = (Get-FileHash -LiteralPath $temporaryStep).Hash
+        if ($sha -ne $StepSha256) { throw 'The STEP revision differs from the reviewed source.' }
+        $target = (Resolve-Path -LiteralPath $Output).Path
+        $nodes = $exporter.ExportStep($temporaryStep, $target)
+        ConvertTo-Json -InputObject @{sourceSha256=$sha; nodes=$nodes} -Depth 32 |
+            Set-Content -LiteralPath (Join-Path $target 'step-placements.json') -Encoding UTF8
+        Write-Host "STEP: $($nodes.Count) root occurrences."
+        return
+    }
     foreach ($part in $parts) {
         if ($part.id -notmatch '^[a-z0-9-]+$') { throw 'Invalid part asset id.' }
         $folder = Join-Path $copies $part.id
@@ -41,7 +58,15 @@ try {
         $file = Join-Path (Resolve-Path -LiteralPath $Output) ($part.id + '.obj')
         try {
             if ($part.revision -and (Get-FileHash -LiteralPath $target).Hash -ne $part.revision) { throw 'Source revision changed since planning.' }
-            $exporter.Export($target, $file)
+            if ($part.member) {
+                $generated = $exporter.ExportMember($target, $part.member.name, $part.member.file, $file, $ActivateMemberFirst.IsPresent)
+                $metadata = @{ sourceSha256=$part.revision; member=$part.member; generatedSha256=(Get-FileHash -LiteralPath $generated).Hash.ToLowerInvariant() }
+                if ((Split-Path -Leaf (Split-Path -Parent $generated)) -eq 'verified-solid') { $metadata.nativeKind = 'calculated-solid' }
+                ConvertTo-Json -InputObject $metadata -Depth 4 |
+                    Set-Content -LiteralPath ([IO.Path]::ChangeExtension($file, '.member.json')) -Encoding UTF8
+            } else {
+                $exporter.Export($target, $file)
+            }
             Write-Host "$($part.id): $((Get-Item -LiteralPath $file).Length) bytes"
         } catch {
             $message = "Could not export $($part.relative) from $target. $($_.Exception.Message)"

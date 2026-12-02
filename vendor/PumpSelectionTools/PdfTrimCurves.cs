@@ -50,6 +50,32 @@ namespace PumpSelectionTools
 
         public bool HasTrimEstimate(double diameter) => EstimateTrimPerformance && diameter < MaxDiameter - 1e-8;
 
+        internal static bool SupportsViscosity(HydcalcCurve curve) => curve.Family is "A" or "APP";
+
+        internal double? ViscousDiameterAtDuty(HydcalcCurve curve, int rpm, double flow, double head, double viscosity)
+        {
+            var diameters = Impellers.Select(trace => trace.DiameterMm).Distinct().Order().ToArray();
+            double? previous = null;
+            for (int i = 0; i < diameters.Length; i++)
+            {
+                var current = Sample(curve, rpm, diameters[i], flow, viscosity).Head;
+                if (current is double measured && Math.Abs(measured - head) <= .005) return diameters[i];
+                if (previous is double lower && current is double upper && lower < head && head < upper)
+                {
+                    double lo = diameters[i - 1], hi = diameters[i];
+                    for (int step = 0; step < 30; step++)
+                    {
+                        double mid = (lo + hi) / 2;
+                        if (Sample(curve, rpm, mid, flow, viscosity).Head is not double estimate) break;
+                        if (Math.Abs(estimate - head) < 1e-6) return mid;
+                        if (estimate < head) lo = mid; else hi = mid;
+                    }
+                }
+                previous = current;
+            }
+            return null;
+        }
+
         public double? DiameterAtDuty(int rpm, double flow, double head)
         {
             double speed = (double)rpm / Rpm;
@@ -75,13 +101,53 @@ namespace PumpSelectionTools
             return null;
         }
 
-        public PdfTrimSample Sample(HydcalcCurve original, int rpm, double diameter, double flow) =>
-            Sample(original, rpm, flow, Bracket(Impellers, diameter), NpshrSources(diameter), diameter);
+        public PdfTrimSample Sample(HydcalcCurve original, int rpm, double diameter, double flow, double viscosityCst = 1) =>
+            Sampler(original, rpm, diameter, viscosityCst, out _)(flow);
 
-        public PdfTrimSample[] Samples(HydcalcCurve original, int rpm, double diameter, double ratedFlow)
+        public PdfTrimSample[] Samples(HydcalcCurve original, int rpm, double diameter, double ratedFlow, double viscosityCst = 1)
+        {
+            var sampler = Sampler(original, rpm, diameter, viscosityCst, out var correction);
+            double factor = correction?.Factors.Flow ?? 1;
+            var flows = WaterFlows(original, rpm, diameter, Bracket(Impellers, diameter), NpshrSources(diameter));
+            var corrected = factor == 1 ? flows : flows.Select(flow => flow * factor).Concat(flows);
+            return corrected.Append(ratedFlow).Distinct().Order().Select(sampler).ToArray();
+        }
+
+        internal readonly record struct ViscousCorrection(HydcalcViscosity Factors, double? Npsh);
+
+        internal Func<double, PdfTrimSample> Sampler(HydcalcCurve original, int rpm, double diameter,
+            double viscosityCst, out ViscousCorrection? correction)
         {
             var hydraulics = Bracket(Impellers, diameter);
             var npsh = NpshrSources(diameter);
+            PdfTrimSample Water(double flow) => Sample(original, rpm, flow, hydraulics, npsh, diameter);
+            correction = null;
+            if (viscosityCst <= 1) return Water;
+            if (!SupportsViscosity(original)) return flow => new PdfTrimSample(flow, null, null, null, null, null);
+            // Determine the water BEP from the digitized trim itself, not the maximum-diameter catalog proxy.
+            var bep = WaterFlows(original, rpm, diameter, hydraulics, npsh).Distinct()
+                .Select(Water).Where(point => point.Head > 0 && point.Efficiency is > 0 and <= 100)
+                .DefaultIfEmpty().MaxBy(point => point.Efficiency);
+            if (bep.Head is not double head ||
+                !HydcalcViscosity.TryCreate(viscosityCst, bep.Flow, head, rpm, out var factors))
+                return flow => new PdfTrimSample(flow, null, null, null, null, null);
+            double? cn = factors.Flow == 1 ? 1 : bep.Npshr is > 0 and var waterNpsh
+                ? factors.Npsh(waterNpsh, rpm) : null;
+            if (cn is double multiplier && (!double.IsFinite(multiplier) || multiplier < 1)) cn = null;
+            correction = new(factors, cn);
+            return flow =>
+            {
+                var water = Water(flow / factors.Flow);
+                var inlet = factors.Flow == 1 ? water : Water(flow);
+                var ch = factors.Head(flow);
+                return new PdfTrimSample(flow, water.Head * ch,
+                    water.WaterPower * factors.Flow * ch / factors.Efficiency,
+                    water.Efficiency * factors.Efficiency, inlet.Npshr * cn, inlet.NpshrSource);
+            };
+        }
+
+        private IEnumerable<double> WaterFlows(HydcalcCurve original, int rpm, double diameter, PdfImpeller[] hydraulics, PdfImpeller[] npsh)
+        {
             double speed = (double)rpm / Rpm;
             var flows = hydraulics.SelectMany(trace => trace.Head.Concat(trace.Power)).Concat(npsh.SelectMany(trace => trace.Npshr))
                 .Select(row => row[0] * speed);
@@ -97,8 +163,7 @@ namespace PumpSelectionTools
             }
             if (npsh.Any(trace => trace.DiameterMm == original.MaxDiameterMm))
                 flows = flows.Concat(original.Points.Select(point => point.FlowM3h * rpm / original.Rpm.Value));
-            return flows.Append(ratedFlow).Distinct().Order()
-                .Select(flow => Sample(original, rpm, flow, hydraulics, npsh, diameter)).ToArray();
+            return flows;
         }
 
         private PdfTrimSample Sample(HydcalcCurve original, int rpm, double flow,

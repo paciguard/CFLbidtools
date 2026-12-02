@@ -50,6 +50,17 @@ public sealed class OfflineActivity : Activity
         return true;
     }
 
+    internal void ConfirmExit() => RunOnUiThread(() =>
+    {
+        if (IsDestroyed || IsFinishing) return;
+        using var dialog = new AlertDialog.Builder(this);
+        dialog.SetTitle("退出工作台");
+        dialog.SetMessage("已保存的项目会保留，未保存的输入将丢失。");
+        dialog.SetNegativeButton("取消", (_, _) => { });
+        dialog.SetPositiveButton("退出", (_, _) => FinishAndRemoveTask());
+        dialog.Show();
+    });
+
     internal void Deliver(int id, string response) => RunOnUiThread(() =>
     {
         if (view == null) return;
@@ -110,6 +121,9 @@ public sealed class OfflineActivity : Activity
 
 internal sealed class OfflineInterface(OfflineActivity activity, OfflineRoutes routes) : Java.Lang.Object
 {
+    [JavascriptInterface, Export("quitWorkbench")]
+    public void QuitWorkbench() => activity.ConfirmExit();
+
     [JavascriptInterface, Export("request")]
     public void Request(string text)
     {

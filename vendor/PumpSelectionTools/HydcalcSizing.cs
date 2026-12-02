@@ -16,6 +16,10 @@ namespace PumpSelectionTools
         public int? FixedRpm;
         public int? Stages;
         public HydcalcClearance? Clearance;
+        public string Size;
+
+        public static bool MatchesSize(string requested, string size) => string.IsNullOrWhiteSpace(requested) ||
+            string.Equals(requested.Trim(), size?.Trim(), StringComparison.OrdinalIgnoreCase);
     }
     public sealed class HydcalcSizingOptions
     {
@@ -47,7 +51,13 @@ namespace PumpSelectionTools
             Property.StageLimits ?? new StageRange(Stages, Stages);
         public (double Flow, double Head, double Efficiency, double Npsh)? ViscosityFactors()
         {
-            if (PdfReference != null) return null;
+            if (PdfReference != null)
+            {
+                PdfReference.Sampler(Curve, Rpm, DiameterRatio * PdfReference.MaxDiameter, ViscosityCst, out var correction);
+                if (correction is { Npsh: double npsh } pdf)
+                    return (pdf.Factors.Flow, pdf.Factors.Head(Flow), pdf.Factors.Efficiency, npsh);
+                return null;
+            }
             if (!HydcalcSizing.TryCorrection(Curve, Rpm, DiameterRatio, ViscosityCst, out var stage) ||
                 !HydcalcSizing.TryNpshCorrection(SuctionCurve ?? Curve, Rpm,
                     FirstStageTrimRatio ?? HydcalcSizing.FirstStageRatio(SuctionCurve, DiameterRatio), Options, ViscosityCst, out var cn))
@@ -120,6 +130,7 @@ namespace PumpSelectionTools
             var seenCz = new HashSet<string>();
             foreach (var property in catalog.Properties)
             {
+                if (!HydcalcDuty.MatchesSize(duty.Size, property.Field(1))) continue;
                 double maxSpeed, minSpeed;
                 if (!Number(property.Field(3), out maxSpeed) || !Number(property.Field(4), out minSpeed) ||
                     property.StageLimits is not StageRange limits ||
@@ -189,9 +200,11 @@ namespace PumpSelectionTools
                 (duty.Clearance != null && curve.Clearance != duty.Clearance))
                 return null;
             // The original catalog entry limits this digitized family to its specified operating speed.
-            var diameter = duty.ViscosityCst <= 1 ? reference.DiameterAtDuty(rpm, duty.Flow, duty.Head) : null;
+            var viscosity = duty.ViscosityCst;
+            var diameter = viscosity <= 1 ? reference.DiameterAtDuty(rpm, duty.Flow, duty.Head) :
+                PdfTrimCurves.SupportsViscosity(curve) ? reference.ViscousDiameterAtDuty(curve, rpm, duty.Flow, duty.Head, viscosity) : null;
             if (diameter is not double trim) return null;
-            var rated = reference.Sample(curve, rpm, trim, duty.Flow);
+            var rated = reference.Sample(curve, rpm, trim, duty.Flow, viscosity);
             if (rated.Head is not (> 0) || rated.Efficiency is not (> 0 and <= 100) ||
                 rated.Npshr is not (> 0) || rated.WaterPower is not (> 0) ||
                 (duty.Npsha is double available && rated.Npshr.Value * options.NpshMargin > available + 1e-9))
@@ -200,7 +213,7 @@ namespace PumpSelectionTools
                 Math.Abs(rated.Efficiency.Value - 100 * 9.81 * duty.Flow * rated.Head.Value /
                     (3600 * rated.WaterPower.Value)) > 6)
                 return null;
-            var bep = reference.Samples(curve, rpm, trim, duty.Flow)
+            var bep = reference.Samples(curve, rpm, trim, duty.Flow, viscosity)
                 .Where(sample => sample.Efficiency is > 0 and <= 100 && sample.Head is > 0 && sample.WaterPower is > 0)
                 .MaxBy(sample => sample.Efficiency);
             if (duty.Flow < bep.Flow * options.MinBepRatio || duty.Flow > bep.Flow * options.MaxBepRatio)

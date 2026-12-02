@@ -178,9 +178,10 @@ namespace PumpSelectionTools
             PdfTrimCurves reference, double density, double preferredMin, double preferredMax)
         {
             var diameter = selection.DiameterRatio * reference.MaxDiameter;
-            var rated = reference.Samples(selection.Curve, selection.Rpm, diameter, selection.Flow);
-            var maximum = reference.Samples(selection.Curve, selection.Rpm, reference.MaxDiameter, selection.Flow);
-            var minimum = reference.Samples(selection.Curve, selection.Rpm, reference.MinDiameter, selection.Flow);
+            var viscosity = selection.ViscosityCst;
+            var rated = reference.Samples(selection.Curve, selection.Rpm, diameter, selection.Flow, viscosity);
+            var maximum = reference.Samples(selection.Curve, selection.Rpm, reference.MaxDiameter, selection.Flow, viscosity);
+            var minimum = reference.Samples(selection.Curve, selection.Rpm, reference.MinDiameter, selection.Flow, viscosity);
             var bep = Best(rated);
             LineSeries Line(PlotModel plot, string title, OxyColor color, IEnumerable<PdfTrimSample> samples,
                 Func<PdfTrimSample, double?> value, double thickness = 2, string axis = null)
@@ -205,7 +206,8 @@ namespace PumpSelectionTools
                     reference.IsPublishedDiameter(diameter) ? "" : " / interpolated trim");
             if (reference.SharedHydraulicApiType != null)
                 head.Subtitle += $"\nShared {reference.SharedHydraulicApiType} hydraulics; preliminary";
-            npsh.Subtitle = trimEstimated ? "Trim estimate; verify with manufacturer"
+            npsh.Subtitle = viscosity > 1 ? "Estimated for viscosity; verify with manufacturer" :
+                trimEstimated ? "Trim estimate; verify with manufacturer"
                 : selection.NpshrSource == PdfTrimCurves.AffinityEstimatedNpshr
                 ? "Affinity estimate; verify with manufacturer"
                 : reference.SharedNpshr.Length > 0
@@ -221,14 +223,16 @@ namespace PumpSelectionTools
             var minBep = Best(minimum).Flow;
             if (maxBep > 0 && minBep > 0 && preferredMin >= 0 && preferredMax > preferredMin)
             {
+                var maxAt = reference.Sampler(selection.Curve, selection.Rpm, reference.MaxDiameter, viscosity, out _);
+                var minAt = reference.Sampler(selection.Curve, selection.Rpm, reference.MinDiameter, viscosity, out _);
                 var region = new AreaSeries { Title = "Preferred region (est.)", Fill = OxyColor.FromArgb(220, 0, 255, 255),
                     Color = OxyColors.Cyan, StrokeThickness = 1 };
                 for (int i = 0; i <= 80; i++)
                 {
                     double fraction = preferredMin + (preferredMax - preferredMin) * i / 80.0;
                     double qMax = maxBep * fraction, qMin = minBep * fraction;
-                    var max = reference.Sample(selection.Curve, selection.Rpm, reference.MaxDiameter, qMax);
-                    var min = reference.Sample(selection.Curve, selection.Rpm, reference.MinDiameter, qMin);
+                    var max = maxAt(qMax);
+                    var min = minAt(qMin);
                     if (max.Head is not double high || min.Head is not double low) continue;
                     region.Points.Add(new DataPoint(qMax, high));
                     region.Points2.Add(new DataPoint(qMin, low));
@@ -240,8 +244,8 @@ namespace PumpSelectionTools
             LabelDiameter(head, hRated, "Rated", diameter);
             if (reference.MinimumFlowM3h is double cut)
             {
-                var bottom = reference.Sample(selection.Curve, selection.Rpm, reference.MinDiameter, cut);
-                var top = reference.Sample(selection.Curve, selection.Rpm, reference.MaxDiameter, cut);
+                var bottom = reference.Sample(selection.Curve, selection.Rpm, reference.MinDiameter, cut, viscosity);
+                var top = reference.Sample(selection.Curve, selection.Rpm, reference.MaxDiameter, cut, viscosity);
                 if (bottom.Head is double lower && top.Head is double upper)
                 {
                     var mcsf = new LineSeries { Title = "MCSF", Color = OxyColors.Red, LineStyle = LineStyle.Dash };

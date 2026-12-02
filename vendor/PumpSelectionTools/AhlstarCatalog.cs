@@ -63,6 +63,7 @@ namespace PumpSelectionTools
                 var row = source.Row;
                 var reference = source.Reference;
                 if ((!string.IsNullOrWhiteSpace(family) && !row.Family.Equals(family.Trim(), StringComparison.OrdinalIgnoreCase)) ||
+                    !HydcalcDuty.MatchesSize(duty.Size, row.Size) ||
                     !PumpFamilyPolicy.MatchesApiType(row.Family, apiType) ||
                     duty.Flow > source.MaxFlow || duty.Head > source.MaxHead ||
                     (duty.FixedRpm.HasValue && duty.FixedRpm.Value != reference.Rpm) ||

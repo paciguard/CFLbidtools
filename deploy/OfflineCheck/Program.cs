@@ -102,6 +102,14 @@ foreach (var invalid in new[] { new PumpRatingOverride(101), new PumpRatingOverr
 }
 using (var ratedPdf = PumpWorkbench.CreateCurvePdf(new(ratingDuty, originalRating.Index, null, manualRating)))
     Check(ratedPdf.Content.Length > 5000 && ratedPdf.Name.Contains("XA40-315"), "The revised performance PDF did not export.");
+foreach (var (language, pdfLanguage, title) in new[]
+    { ("en", "en", "Pump Performance Curve"), ("zh", "zh-CN", "泵性能曲线") })
+{
+    using var output = PumpWorkbench.CreateCurvePdf(new(ratingDuty, originalRating.Index, null, manualRating, language));
+    using var pdf = PdfSharp.Pdf.IO.PdfReader.Open(output.Content, PdfSharp.Pdf.IO.PdfDocumentOpenMode.Import);
+    Check(pdf.PageCount == 1 && pdf.Info.Title == title && pdf.Internals.Catalog.Elements.GetString("/Lang") == pdfLanguage,
+        "The localized curve PDF did not preserve its title and language.");
+}
 
 var bb2Options = JsonSerializer.SerializeToElement(bb2Workbench.Options(), json);
 Check(bb2Options.GetProperty("families").EnumerateArray().Any(f => f.GetString() == "XDB") &&
@@ -465,6 +473,10 @@ var options = JsonSerializer.SerializeToElement(await Call("pumps/options"), jso
 Check(options.GetProperty("families").EnumerateArray().Select(value => value.GetString()).SequenceEqual(
     new[] { "A", "APP", "EPP", "MSD", "MSD2", "NPP", "OHH", "WPP", "X", "XC", "XDA", "XDB", "XDC", "XMB", "XMC", "XMD", "XMR", "XTT" }),
     "Selection filters are not using the current pump series.");
+var sizesByFamily = options.GetProperty("sizes");
+foreach (var (series, size) in new[] { ("A", "23-40"), ("APP", "33-100"), ("X", "25-200"), ("XC", "50-200") })
+    Check(sizesByFamily.GetProperty(series).EnumerateArray().Any(value => value.GetString() == size),
+        "Missing selectable size " + series + " " + size);
 var ahlstarCurve = catalogCurves.Single(curve => curve.Name == "K50551");
 var mbDuty = new PumpRequest(30, 50, Rpm: 1480, Family: "XMB", ApiType: "BB4");
 var mbStandard = (PumpHit[])await Call("pumps/search", mbDuty with { Clearance = "Standard" });
@@ -565,6 +577,30 @@ var a33Duty = new PumpRequest(144, 50, Rpm: 1470, Family: "A");
 var app33Duty = new PumpRequest(144, 45, Rpm: 1470, Family: "APP");
 var a33Hit = ((PumpHit[])await Call("pumps/search", a33Duty)).Single(pump => pump.Curve == "K18490");
 var app33Hit = ((PumpHit[])await Call("pumps/search", app33Duty)).Single(pump => pump.Curve == "K13847");
+foreach (var (baseDuty, size, curve) in new[]
+{
+    (new PumpRequest(42, 150, Rpm: 2980, Family: "A"), "23-40", "K50551"),
+    (a33Duty, "33-100", "K18490"), (app33Duty, "33-100", "K13847")
+})
+{
+    var filtered = baseDuty with { Size = size };
+    var waterHit = ((PumpHit[])await Call("pumps/search", filtered)).Single(pump => pump.Curve == curve);
+    var correctedDuty = filtered with { ViscosityCp = 20 };
+    var hits = (PumpHit[])await Call("pumps/search", correctedDuty);
+    var correctedHit = hits.Single(pump => pump.Curve == curve);
+    Check(hits.All(pump => pump.Size == size && pump.Family == baseDuty.Family) &&
+        Math.Abs(correctedHit.Head - baseDuty.Head) < .005 && correctedHit.Efficiency < waterHit.Efficiency &&
+        correctedHit.Power > waterHit.Power && correctedHit.Npshr > 0, "Size filter or PDF viscosity selection failed for " + curve);
+    var plots = JsonSerializer.SerializeToElement(await Call("pumps/curves", new { duty = correctedDuty, index = correctedHit.Index }), json);
+    var factors = plots.GetProperty("report").GetProperty("viscosityFactors");
+    Check(factors[0].GetDouble() < 1 && factors[1].GetDouble() < 1 && factors[2].GetDouble() < 1 &&
+        factors[3].GetDouble() > 1 && plots.GetProperty("printPlots")[1].GetString()!.Contains("Estimated for viscosity"),
+        "The chart and report did not use the viscosity correction for " + curve);
+    using var pdf = (WorkbenchDownload)await Call("pumps/export-pdf", new { duty = correctedDuty, index = correctedHit.Index }, save: true);
+    Check(IsPdf(pdf) && pdf.Name.Contains(baseDuty.Family + size), "Viscous PDF export lost the selected pump size.");
+    Check(((PumpHit[])await Call("pumps/search", correctedDuty with { Size = "not-a-size" })).Length == 0,
+        "The pump size selector silently widened the search.");
+}
 Check(a33Hit is { Diameter: > 369.8 and < 370.2, Npshr: > 1.47 and < 1.52, NpshrSource: "interpolated" } &&
     app33Hit is { Diameter: > 385.8 and < 386.4, Npshr: > 1.63 and < 1.67, NpshrSource: "interpolated" },
     "The 33-100 rated samples disagree with their source axes or impeller traces.");
@@ -633,7 +669,7 @@ Check(aSelection is { Curve: "K50551", Rpm: 2980, SourceRpm: 2950, Diameter: > 3
     Math.Abs(aSelection.Head - 150) < 1e-8, "A23-40 did not solve the duty on the digitized PDF curves.");
 foreach (var noMatch in new[] { aDuty with { Rpm = 2950 }, aDuty with { Head = 175 },
     aDuty with { Flow = 90 }, aDuty with { Poles = 4 }, aDuty with { Npsha = 1 },
-    aDuty with { ViscosityCp = 20 } })
+    aDuty with { ViscosityCp = 20, Npsha = 1 }, aDuty with { ViscosityCp = 3000 } })
     Check(((PumpHit[])await Call("pumps/search", noMatch)).Length == 0,
         "A23-40 must respect the stored speed, trace limits, NPSH margin and applicable liquid conditions.");
 var aPlots = JsonSerializer.SerializeToElement(await Call("pumps/curves", new { duty = aDuty, index = 0 }), json);
@@ -676,9 +712,11 @@ Check(reflow.Points.Take(2).All(point => point.Head > 0) && reflow.Points.Skip(2
 var exact = ((PumpHit[])await Call("pumps/search", trimDuty with { Head = trim.Points[1].Head!.Value })).Single();
 Check(Math.Abs(exact.Diameter - 315) < 1e-8 && !exact.InterpolatedTrim,
     "An exact published diameter was not distinguished from a trim estimate.");
-foreach (var noPreview in new[] { trimDuty with { Rpm = 2900 }, trimDuty with { ViscosityCp = 20 } })
-    Check(((PumpTrimPreview[])await Call("pumps/trim-preview", noPreview)).Length == 0,
-        "A head estimate was shown at an unsupported speed or for viscous duty.");
+Check(((PumpTrimPreview[])await Call("pumps/trim-preview", trimDuty with { Rpm = 2900 })).Length == 0,
+    "A head estimate was shown at an unsupported speed.");
+var viscousTrim = ((PumpTrimPreview[])await Call("pumps/trim-preview", trimDuty with { ViscosityCp = 20 })).Single();
+Check(viscousTrim.Points[0].Head < trim.Points[0].Head && viscousTrim.Points[0].Efficiency < trim.Points[0].Efficiency,
+    "The A23-40 trim preview did not apply the viscosity correction.");
 using (var file = (WorkbenchDownload)await Call("pumps/export-trim-data", trimDuty, save: true))
 using (var data = await JsonDocument.ParseAsync(file.Content))
     Check(file.Name == "Impeller_Trim_Curves.json" && data.RootElement.GetProperty("curves")[0]

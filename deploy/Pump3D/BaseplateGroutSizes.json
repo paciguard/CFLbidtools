@@ -1,0 +1,12 @@
+{
+  "units": "mm",
+  "source": "Solidworks/底座标准件-2026062501/灌浆孔.pdf",
+  "sourceSha256": "ad5c08be059b49c20bb7050ce381658d96573a4de2ba102378e74205101017d8",
+  "defaultId": "108",
+  "options": [
+    { "id": "76", "outerDiameter": 76, "wall": 4, "height": 10, "selection": "limited-clearance-only" },
+    { "id": "108", "outerDiameter": 108, "wall": 4, "height": 15, "selection": "default" },
+    { "id": "140", "outerDiameter": 140, "wall": 4, "height": 20, "selection": "user-specified" },
+    { "id": "159", "outerDiameter": 159, "wall": 6, "height": 25, "selection": "user-specified" }
+  ]
+}

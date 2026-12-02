@@ -150,7 +150,7 @@ export function mountBatch({ readItem, readSelection, openItem, search, isConnec
         const matched = results.find(pump => samePump(pump, previous));
         item.pump = matched && previous.ratingOverride ? { ...previous, index: matched.index } :
           matched ?? (item.confirmed ? null : results[0] ?? null);
-        const restrictions = [item.duty.stages != null && item.duty.stages + ' 级', item.duty.clearance,
+        const restrictions = [item.duty.size && '型号 ' + item.duty.size, item.duty.stages != null && item.duty.stages + ' 级', item.duty.clearance,
           item.duty.firstStageSuction === 'Double' && '首级双吸'].filter(Boolean).join(' / ');
         item.error = item.pump ? null : item.confirmed ? '已确认泵型未匹配，请重新确认。' :
           restrictions ? '无匹配泵型（' + restrictions + '）' : '无匹配泵型';

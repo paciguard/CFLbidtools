@@ -57,6 +57,7 @@ input,select{display:block;width:100%;min-width:0;margin-top:5px;padding:8px 9px
 #selection-status{overflow-wrap:anywhere;color:#713b0c;font-size:12px;margin-top:3px}
 .tools{display:flex;flex-wrap:wrap;gap:5px}
 .tools button{white-space:nowrap}
+.curve-pdf-language{width:7rem;margin:0;min-height:36px}
 #confirm-pump{min-width:8rem}
 #confirm-pump.is-confirmed{opacity:1;background:var(--pale);color:#06565e;border-color:#b8d6d2}
 @media(max-width:590px){.tools button:not(.icon-button){padding-inline:8px}#confirm-pump{min-width:7rem}}

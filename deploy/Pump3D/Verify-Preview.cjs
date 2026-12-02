@@ -40,7 +40,38 @@ function assertFramed(image) {
     await page.goto(base + '/#models');
     await page.locator('#models[data-active-model]').waitFor();
     const catalog = await (await page.request.get(base + '/pump-models/catalog.json')).json();
-    const { models, assets } = catalog;
+    const { models, assets, originalMatches = [] } = catalog;
+    const expectedEditions = { ZA: ['7'], ZE: ['8', '10'], ZF: ['10'] };
+    async function verifyOriginalMatch(tab, suffix) {
+      const match = originalMatches.find(row => row.model === 'ZF150-4560' && row.edition === 10);
+      assert.ok(match?.dimensions);
+      const bom = match.rows.find(row => row.parts.some(p => p.drawing === '0204650860' && p.preview));
+      assert.ok(bom, 'Exact original ZF cover');
+      await tab.locator('#model-scope').selectOption('match');
+      await tab.locator('#model-family').selectOption('ZF');
+      await tab.locator('#model-edition').selectOption('10');
+      await tab.locator('#model-pump').selectOption('ZF150-4560');
+      await tab.locator('#model-config').selectOption('match-ZF150-4560-10-' + bom.line);
+      await tab.locator('#model-matches').waitFor({ state: 'visible' });
+      assert.match(await tab.locator('#model-match-title').textContent(), /ZF150-4560.*API 10.*LK4/);
+      assert.match(await tab.locator('#model-match-bom').textContent(), /74/);
+      assert.equal(await tab.evaluate(() => document.documentElement.scrollWidth), await tab.evaluate(() => innerWidth));
+      await tab.screenshot({ path: path.join(output, 'ZF150-4560-matched-parts-' + suffix + '.png'), fullPage: true });
+      await tab.getByRole('button', { name: /0204650860/ }).click();
+      await tab.locator('#models[data-active-model="' + bom.parts.find(p => p.drawing === '0204650860').preview + '"]').waitFor();
+      await tab.locator('#model-back-match').click();
+      await tab.locator('#models[data-active-model="match-ZF150-4560-10-' + bom.line + '"]').waitFor();
+    }
+    async function choosePumpItem(item) {
+      const edition = String(item.apiEdition ?? '');
+      const standard = expectedEditions[item.series].includes(edition);
+      await page.locator('#model-scope').selectOption(standard ? (item.kind === 'part' ? 'parts' : 'pump') : 'archive');
+      await page.locator('#model-family').selectOption(item.series);
+      if (standard) await page.locator('#model-edition').selectOption(edition);
+      await page.locator('#model-pump').selectOption(item.model);
+      await page.locator('#model-config').selectOption(item.id);
+      await page.locator('#models[data-active-model="' + item.id + '"]').waitFor();
+    }
     const model = models.find(model => model.id.startsWith('ze100-2250-api8'));
     function leafCount(nodes) { return nodes.reduce((sum, node) => sum + (node.asset ? 1 : leafCount(node.children)), 0); }
     assert.equal(leafCount(model.nodes), 22);
@@ -111,8 +142,8 @@ function assertFramed(image) {
     await page.locator('#open-pump-model').click();
     await page.locator('#model-selection-context').waitFor();
     assert.match(await page.locator('#model-selection-context').textContent(), /对应 XE 100-250/);
-    for (const scope of ['parts-ZA', 'parts-ZE', 'parts-ZF', 'bearing', 'drain']) {
-      const available = models.filter(item => item.scope === scope);
+    for (const scope of ['parts', 'bearing', 'drain']) {
+      const available = models.filter(item => scope === 'parts' ? item.kind === 'part' : item.scope === scope);
       if (models.length === 1) break;
       assert.ok(available.length > 0, scope);
       await page.locator('#model-scope').selectOption(scope);
@@ -132,7 +163,150 @@ function assertFramed(image) {
       }
     }
     if (models.length > 1) await page.screenshot({ path: path.join(output, 'pump-3d-library.png') });
+    const newAssemblies = models.filter(item => item.id.startsWith('pump-native-'));
+    if (newAssemblies.length) {
+      for (const scope of ['parts', 'pump']) {
+        await page.locator('#model-scope').selectOption(scope);
+        for (const [series, editions] of Object.entries(expectedEditions)) {
+          await page.locator('#model-family').selectOption(series);
+          assert.deepEqual(await page.locator('#model-edition option').evaluateAll(options => options.map(option => option.value)), editions);
+        }
+      }
+      if (!models.some(item => item.kind === 'pump' && item.series === 'ZF' && item.apiEdition === 10)) {
+        assert.equal(await page.locator('#model-pump').isDisabled(), true);
+        assert.equal(await page.locator('#model-config').isDisabled(), true);
+        assert.equal(await page.locator('#models').getAttribute('data-active-model'), null);
+        assert.match(await page.locator('#model-status').textContent(), /暂无.*整泵装配/);
+      }
+      const legacyZfPart = models.find(item => item.kind === 'part' && item.series === 'ZF' && item.apiEdition === 7);
+      if (legacyZfPart) {
+        await choosePumpItem(legacyZfPart);
+        assert.equal(await page.locator('#model-scope').inputValue(), 'archive');
+        assert.equal(await page.locator('#model-edition-field').isHidden(), true);
+        assert.equal(await page.locator('#model-drawing').textContent(), legacyZfPart.drawing);
+      }
+      const added = models.filter(item => (item.kind === 'pump' && item.source?.includes('OldVersions')) ||
+        item.id === 'pump-step-ze80-2315-api8');
+      for (const name of ['ZA100-3500', 'ZEG50-2250', 'ZE25-2200', 'ZF150-3400', 'ZF80-2250', ...added.map(item => item.model)]) {
+        const item = models.find(model => model.kind === 'pump' && model.model === name);
+        assert.ok(item, name + ' has an assembly preview');
+        await choosePumpItem(item);
+        assertFramed(await pixels(canvas));
+        assert.ok((await page.locator('#model-bearing-frame').textContent()).startsWith(item.bearingFrame));
+        assert.equal(await page.locator('#model-cover-drawing').textContent(), item.coverDrawing);
+        const edition = item.apiEdition ? '第 ' + item.apiEdition + ' 版' : '未标注';
+        assert.equal(await page.locator('#model-api-edition').textContent(),
+          edition + (item.editionBasis?.casingCoverChainRow ? '（泵体/泵盖）' : ''));
+        if (item.unresolvedOccurrences?.length) assert.match(await page.locator('#model-source-remark').textContent(), /未找到/);
+        if (name === 'ZEG50-2250' || name === 'ZF150-3400' || added.includes(item))
+          await page.screenshot({ path: path.join(output, name + '.png') });
+      }
+      for (const edition of [8, 10]) {
+        await page.locator('#model-scope').selectOption('parts');
+        await page.locator('#model-family').selectOption('ZE');
+        await page.locator('#model-edition').selectOption(String(edition));
+        const options = await page.locator('#model-config option').evaluateAll(options => options.map(option => option.value));
+        assert.ok(options.length);
+        for (const id of options) {
+          const entry = models.find(model => model.id === id);
+          assert.equal(entry.apiEdition, edition);
+          assert.equal(entry.series, 'ZE');
+        }
+      }
+      await page.locator('#model-edition').selectOption('8');
+      await page.locator('#model-pump').selectOption('ZE150-3500');
+      assert.equal(await page.locator('#model-pump option:checked').textContent(), '150-3500');
+      const qsl = page.locator('#model-bearing option[value="QSL"]');
+      assert.equal(await qsl.evaluate(option => option.disabled), true);
+      assert.match(await qsl.textContent(), /水套冷却.*暂无模型/);
+      for (const [code, meaning] of [['QWL', '无风扇'], ['QFL', '风扇冷却']]) {
+        await page.locator('#model-bearing').selectOption(code);
+        const frame = models.find(item => item.scope === 'bearing' && item.model === 'Z8-LK3-' + code);
+        await page.locator('#models[data-active-model="' + frame.id + '"]').waitFor();
+        assert.match(await page.locator('#model-config option:checked').textContent(), new RegExp(meaning));
+        assert.match(await page.locator('#model-footnote').textContent(), /独立组件/);
+        assertFramed(await pixels(canvas));
+      }
+      await page.screenshot({ path: path.join(output, 'ZE8-150-3500-bearing.png') });
+      await page.locator('#model-bearing').selectOption('');
+      const casing = models.find(item => item.kind === 'part' && item.model === 'ZE150-3500' && item.apiEdition === 8);
+      await page.locator('#models[data-active-model="' + casing.id + '"]').waitFor();
+      await page.locator('#model-scope').selectOption('bearing');
+      await page.locator('#model-pump').selectOption('Z7-LK2');
+      const waterCooled = await page.locator('#model-config option').filter({ hasText: 'QSL' }).allTextContents();
+      assert.ok(waterCooled.length && waterCooled.every(label => /水套冷却/.test(label)));
+      const archivedFrame = models.find(item => item.id === 'bearing-zf25-2200-api10-archive');
+      if (archivedFrame) {
+        assert.equal(archivedFrame.kind, 'subassembly');
+        await page.locator('#model-scope').selectOption('bearing');
+        await page.locator('#model-pump').selectOption('ZF25-2200');
+        await page.locator('#models[data-active-model="' + archivedFrame.id + '"]').waitFor();
+        assert.match(await page.locator('#model-footnote').textContent(), /独立组件/);
+        assert.match(await page.locator('#model-source-remark').textContent(), /放置相同/);
+        assertFramed(await pixels(canvas));
+      }
+    }
+    const wetEnd = models.find(item => item.id === 'wet-end-ze150-3500-api8');
+    if (wetEnd) {
+      await page.locator('#model-scope').selectOption('wet-end');
+      await page.locator('#model-pump').selectOption(wetEnd.model);
+      await page.locator('#models[data-active-model="' + wetEnd.id + '"]').waitFor();
+      assert.match(await page.locator('#model-source-remark').textContent(), /轴承架未装配/);
+      assert.match(await page.locator('#model-part-count').textContent(), /^2 件$/);
+      assertFramed(await pixels(canvas));
+      await page.screenshot({ path: path.join(output, 'ZE8-150-3500-casing-cover.png') });
+    }
     assert.deepEqual(faults, []);
+
+    const refs = await (await page.request.get(base + '/pump-models/dimension-references.json')).json();
+    assert.equal(refs.units, 'mm');
+    const allPumps = models.filter(item => item.kind === 'pump');
+    const links = await page.evaluate(async pumps => {
+      const { matchingModel } = await import('/pump-model-link.js');
+      return pumps.map(pump => {
+        const duty = { family: 'X', size: pump.size, xSubtype: 'X' + pump.series.at(-1) };
+        return [matchingModel(pumps, duty)?.series, matchingModel(pumps, { ...duty, xSubtype: 'XZX' })?.series];
+      });
+    }, allPumps);
+    assert.deepEqual(links, allPumps.map(item => [item.series, undefined]));
+    for (const item of allPumps) {
+      const reference = refs.references[item.id];
+      assert.ok(reference, 'Each saved assembly has a dimension review record');
+      assert.equal(reference.bearingFrame, item.bearingFrame);
+      assert.equal(reference.apiEdition, item.apiEdition ?? null);
+      await choosePumpItem(item);
+      const dimensions = page.locator('#model-dimensions');
+      await dimensions.waitFor();
+      if (await dimensions.evaluate(element => !element.open)) await dimensions.locator('summary').click();
+      const values = page.locator('#model-dimension-values dd');
+      if (!reference.key) {
+        assert.equal(await values.count(), 0);
+        assert.match(await page.locator('#model-dimension-note').textContent(), /未匹配轴承架/);
+      } else {
+        assert.equal(await values.count(), reference.values.length);
+        assert.match(await values.first().textContent(), / mm$/);
+        assert.match(await page.locator('#model-dimension-source').textContent(), new RegExp('第 ' + reference.rows[0] + ' 行'));
+      }
+    }
+    await page.screenshot({ path: path.join(output, 'pump-3d-dimensions.png') });
+    assert.deepEqual(faults, []);
+
+    const regenerated = models.filter(item => item.factoryMember);
+    if (regenerated.length) {
+      for (const series of new Set(regenerated.map(item => item.series))) {
+        const item = regenerated.find(model => model.series === series);
+        await choosePumpItem(item);
+        assert.match(await page.locator('#model-source-remark').textContent(), /Inventor iPart/);
+        assert.equal(await page.locator('#model-dimensions').isHidden(), true);
+        assertFramed(await pixels(canvas));
+      }
+      await page.screenshot({ path: path.join(output, 'pump-3d-regenerated-part.png') });
+    }
+
+    assert.equal(await page.locator('#model-scope option[value^="layout-"]').count(), 0);
+    for (const asset of ['/pump-layout.js', '/pump-models/layouts.json']) {
+      assert.equal((await page.request.get(base + asset)).status(), 404);
+    }
 
     const mobile = await browser.newPage({ ...devices['Pixel 7'] });
     await mobile.goto(base + '/#models');
@@ -148,6 +322,18 @@ function assertFramed(image) {
     await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: point.x + 60, y: point.y + 24 }] });
     await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     assert.notEqual((await pixels(mobile.locator('#model-canvas'))).hash, mobilePixels.hash, 'touch rotates the model');
+    if (newAssemblies.length) {
+      await mobile.locator('#model-scope').selectOption('parts');
+      await mobile.locator('#model-family').selectOption('ZE');
+      await mobile.locator('#model-edition').selectOption('8');
+      await mobile.locator('#model-pump').selectOption('ZE150-3500');
+      await mobile.locator('#model-bearing').selectOption('QFL');
+      const frame = models.find(item => item.scope === 'bearing' && item.model === 'Z8-LK3-QFL');
+      await mobile.locator('#models[data-active-model="' + frame.id + '"]').waitFor();
+      assertFramed(await pixels(mobile.locator('#model-canvas')));
+      assert.equal(await mobile.evaluate(() => document.documentElement.scrollWidth), await mobile.evaluate(() => innerWidth));
+      await mobile.screenshot({ path: path.join(output, 'ZE8-150-3500-bearing-mobile.png'), fullPage: true });
+    }
     await mobile.waitForFunction(async () => (await navigator.serviceWorker.getRegistration())?.active?.state === 'activated');
     await mobile.reload();
     await mobile.locator('#models[data-active-model]').waitFor();
@@ -155,6 +341,32 @@ function assertFramed(image) {
     await mobile.reload();
     await mobile.locator('#models[data-active-model]').waitFor();
     assertFramed(await pixels(mobile.locator('#model-canvas')));
+    await mobile.locator('#model-dimensions summary').click();
+    assert.match(await mobile.locator('#model-dimension-values dd').first().textContent(), / mm$/);
+    await mobile.screenshot({ path: path.join(output, 'pump-3d-dimensions-mobile-offline.png'), fullPage: true });
+    if (originalMatches.length) {
+      await verifyOriginalMatch(page, 'desktop');
+      await mobile.context().setOffline(false);
+      await verifyOriginalMatch(mobile, 'mobile');
+    }
+    const bareShaft = models.find(m => m.scope === 'bare-shaft' && m.bearingFrame.endsWith('-QFL'));
+    if (bareShaft) {
+      for (const [browserPage, name] of [[page, 'desktop'], [mobile, 'mobile']]) {
+        await browserPage.locator('#model-scope').selectOption('bare-shaft');
+        await browserPage.locator('#model-family').selectOption(bareShaft.series);
+        await browserPage.locator('#model-edition').selectOption(String(bareShaft.apiEdition));
+        await browserPage.locator('#model-pump').selectOption(bareShaft.model);
+        await browserPage.locator('#model-bearing').selectOption('QFL');
+        await browserPage.locator('#model-config').selectOption(bareShaft.id);
+        await browserPage.locator('#models[data-active-model="' + bareShaft.id + '"]').waitFor();
+        assert.match(await browserPage.locator('#model-bearing-frame').textContent(), /QFL/);
+        await browserPage.locator('#model-dimensions summary').click();
+        assert.match(await browserPage.locator('#model-dimension-source').textContent(), /第 \d+ 行/);
+        assertFramed(await pixels(browserPage.locator('#model-canvas')));
+        assert.equal(await browserPage.evaluate(() => document.documentElement.scrollWidth), await browserPage.evaluate(() => innerWidth));
+        await browserPage.screenshot({ path: path.join(output, 'verified-bare-shaft-' + name + '.png'), fullPage: true });
+      }
+    }
     console.log(JSON.stringify({ assembled, exploded, mobile: mobilePixels, parts: Object.keys(assets).length,
       catalogEntries: models.length, pilotInstances: model.count }));
   } finally { await browser.close(); }

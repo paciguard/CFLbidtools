@@ -103,6 +103,7 @@
         <label>电机极数 <select name="poles"><option value="">不限</option><option>2</option><option>4</option><option>6</option><option>8</option><option>10</option><option>12</option></select></label>
         <label>介质温度 <span>°C</span><input name="temperature" type="number" step="any" placeholder="不限"></label>
         <label>泵系列 <select name="family" disabled><option value="">全部系列</option></select></label>
+        <label>泵型号 <select name="size" disabled><option value="">全部型号</option></select></label>
         <label id="x-subtype-label" hidden>X 子型号 <select name="xSubtype" disabled><option value="">X（未指定）</option></select></label>
         <label>API 610 分类 <select name="apiType" disabled><option value="">全部分类</option></select></label>
         <label>级数 <input name="stages" type="number" min="1" step="1" placeholder="按目录"></label>
@@ -124,6 +125,9 @@
         <input id="batch-file" type="file" accept=".xlsx" hidden>
         <button id="batch-add" type="button">添加设备项</button><button id="batch-new" type="button" hidden>结束编辑</button>
         <button id="batch-search" type="button">批量选型</button>
+        <select class="curve-pdf-language" aria-label="批量曲线 PDF 语言" title="曲线 PDF 语言">
+          <option value="en">English</option><option value="zh">中文</option>
+        </select>
         <button id="batch-export" type="button">批量导出曲线</button>
         <button id="batch-transfer" type="button">批量提交资料</button>
       </div>
@@ -156,6 +160,9 @@
           <div class="tools">
             <button id="confirm-pump" class="primary" type="button" title="保存到正在编辑的设备项" disabled><i data-lucide="check"></i> <span>确认选型</span></button>
             <button id="open-pump-model" type="button" hidden title="查看对应尺寸的参考装配"><i data-lucide="box"></i> 三维</button>
+            <select class="curve-pdf-language" aria-label="曲线 PDF 语言" title="曲线 PDF 语言">
+              <option value="en">English</option><option value="zh">中文</option>
+            </select>
             <button id="export-curve" type="button" disabled><i data-lucide="download"></i> 导出 PDF</button>
             <button class="icon-button" id="print" title="打印 / 保存 PDF" aria-label="打印 / 保存 PDF" disabled><i data-lucide="printer"></i></button>
           </div>
@@ -188,7 +195,10 @@
     <div class="model-toolbar">
       <h1 id="models-title">三维模型</h1>
       <label class="model-scope">模型类别<select id="model-scope" disabled></select></label>
+      <label class="model-family" id="model-family-field" hidden>泵系列<select id="model-family"></select></label>
+      <label class="model-edition" id="model-edition-field" hidden>API 610 版次<select id="model-edition"></select></label>
       <label class="model-pump">型号 / 组件<select id="model-pump" disabled></select></label>
+      <label class="model-bearing" id="model-bearing-field" hidden>轴承单元<select id="model-bearing"></select></label>
       <label class="model-config">配置 / 零件<select id="model-config" disabled></select></label>
       <label class="model-explode">爆炸视图<input id="model-explode" type="range" min="0" max="100" value="0" disabled></label>
       <div class="model-views" role="group" aria-label="模型视角">
@@ -197,7 +207,38 @@
         <button id="model-fit" type="button" class="icon-button" aria-label="重置视角" title="重置视角" disabled><i data-lucide="maximize"></i></button>
       </div>
     </div>
-    <div class="model-layout">
+    <section id="model-unit-plans" class="model-unit-plans" aria-labelledby="model-unit-plan-title" hidden>
+      <h2 id="model-unit-plan-title">机组管路方案</h2>
+      <label>API 682 冲洗 / 循环
+        <select id="model-flushing-plan"></select>
+      </label>
+      <label>API 682 密封辅助
+        <select id="model-seal-plan"></select>
+      </label>
+      <label>项目冷却方案
+        <select id="model-cooling-plan"></select>
+      </label>
+      <div class="model-plan-result">
+        <output id="model-plan-status" role="status"></output>
+        <button type="button" id="model-open-unit" hidden>查看存档机组</button>
+      </div>
+    </section>
+    <section id="model-baseplate-options" class="model-unit-plans" aria-labelledby="model-baseplate-title" hidden>
+      <h2 id="model-baseplate-title">底座</h2>
+      <label>底座样式<select id="model-baseplate-style" aria-describedby="model-baseplate-status"></select></label>
+      <div class="model-plan-result">
+        <output id="model-baseplate-status" role="status"></output>
+      </div>
+    </section>
+    <section id="model-matches" class="model-matches" hidden aria-labelledby="model-match-title">
+      <div class="panel-heading"><h2 id="model-match-title">配套零件</h2><span id="model-match-bom"></span></div>
+      <dl class="model-identity" id="model-match-dimensions"></dl>
+      <div class="table-scroll" tabindex="0" aria-label="配套零件">
+        <table><thead><tr><th scope="col">零件</th><th scope="col">图号 / 型号</th><th scope="col">原始 CAD</th></tr></thead>
+        <tbody id="model-match-rows"></tbody></table>
+      </div>
+    </section>
+    <div class="model-layout" id="model-layout">
       <section class="model-viewport" aria-label="三维装配">
         <canvas id="model-canvas" aria-label="泵装配三维视图"></canvas>
         <p class="model-status" id="model-status" role="status">正在加载三维模型…</p>
@@ -212,13 +253,25 @@
         </div>
         <p class="model-selection-context" id="model-selection-context" hidden></p>
         <dl class="model-identity" id="model-identity" hidden>
+          <dt>API 610 版次</dt><dd id="model-api-edition"></dd>
+          <dt>轴承部件</dt><dd id="model-bearing-frame"></dd>
+          <dt>泵体图号</dt><dd id="model-casing-drawing"></dd>
+          <dt>泵盖图号</dt><dd id="model-cover-drawing"></dd>
           <dt>机械密封</dt><dd id="model-seal"></dd>
           <dt>暖泵排液</dt><dd id="model-drain"></dd>
         </dl>
+        <p class="model-selection-context" id="model-source-remark" hidden></p>
+        <details class="model-dimensions" id="model-dimensions" hidden>
+          <summary>装配参考尺寸</summary>
+          <p id="model-dimension-source"></p>
+          <p id="model-dimension-note"></p>
+          <dl class="model-identity" id="model-dimension-values"></dl>
+        </details>
         <dl class="model-identity" id="model-component-identity" hidden>
           <dt>型号</dt><dd id="model-designation"></dd>
           <dt>图号</dt><dd id="model-drawing"></dd>
         </dl>
+        <button class="model-back-match" id="model-back-match" type="button" hidden>返回配套零件</button>
         <div id="model-parts"></div>
         <div class="model-part-info" id="model-part-info" aria-live="polite" hidden>
           <strong id="model-part-name"></strong><small id="model-part-source"></small>
