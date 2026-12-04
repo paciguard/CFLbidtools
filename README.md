@@ -16,14 +16,18 @@ the notes or version. Build, Rebuild, and Publish compile the log into the
 workbench. The Windows installer and Android package use the same build targets.
 No separate version-log tool is needed.
 
-For a release, update the version and increment the mobile build number in
+Add daily changes to [CHANGELOG.md](CHANGELOG.md) under `## Daily | YYYY-MM-DD`.
+Only today's entry is in progress, using the Asia/Shanghai calendar date.
+Earlier daily entries appear as released in the history, even if no installer
+was produced. The date rolls over without requiring a rebuild.
+
+For a separately packaged release, update the version and increment the mobile build number in
 `build/WorkbenchVersion.props`, then add a section to [CHANGELOG.md](CHANGELOG.md)
 using `## version | YYYY-MM-DD | build | commit` and a bulleted list of changes.
 Leave the build and commit fields blank if unknown. Historical dates are from
 the recorded commits or archived APKs. Normal builds do not change version numbers.
 The separate source-revision table captures the Git history reachable from the
 built revision that touches this project, with dates and short commit IDs.
-Uncommitted changes belong in the Unreleased row.
 
 The browser workbench combines Pump Selection Tools with the SDOCtools
 submission module. From the pump selection screen, **提交资料** opens ZTools
@@ -145,6 +149,13 @@ using the conservative side-inlet coefficient and needs manufacturer
 verification. The engine does not extrapolate past 3,000 cSt or the method's
 specific-speed or B-factor limits.
 
+Native HydCalc and Z curves, supported A/APP document curves, and the
+reviewed BB3 traces for XDA 100-70 and BB3_418 can calculate viscous duties.
+Other imported BB3/BB4 curves (including shared XMR hydraulics), the
+digitized XDB and SM/XDC imports, and the imported NPP/WPP/EPP traces
+remain water-only until viscosity applicability is verified. The curve
+library identifies these restrictions by curve, not by series.
+
 ## Stages and clearance
 
 Leave the stage count blank to search the applicable HydCalc catalog range.
@@ -159,9 +170,9 @@ curves from Standard curves nor applies a generic trim or power penalty.
 Unspecified clearances are eligible only when no clearance is requested.
 The supplied catalog has no selectable Hot curve.
 
-MSD is the single-suction series. MSD2 groups double-suction MSD variants,
-including the source families MSD-D and MSD-DD, without changing the hydraulic
-data or curve numbers.
+XDA is the published BB3 series for native MSD, MSD-D, and MSD-DD curves.
+The source models, original pump sizes, curve numbers, and each hydraulic's
+single- or double-suction configuration are retained.
 
 ## Curve numbers
 
@@ -205,8 +216,8 @@ edited BB2 register, staging catalog, bundled `CurveNumbers.json`, and
 
 ### BB3 and BB4 drawing registers
 
-The BB3 SCSK drawings are under XDA; the original MSD and MSD2 series are
-unchanged. Each BB4 LO drawing has one hydraulic record and one curve number.
+The BB3 SCSK drawings, including the LO curves, are under XDA alongside the
+native BB3 curves. Each BB4 LO drawing has one hydraulic record and one curve number.
 XMC, XMD and XMR can use the LO record for all stages of an identical-stage
 selection: the same hydraulic and diameter are used for stage 1 through N.
 For a mixed-stage configuration the LO curve can only be used for stages
@@ -219,8 +230,20 @@ each API type, in register row order. The library keeps the original drawing
 reference, filename, impeller traces, and any unresolved data issues.
 
 Identical-stage selection uses published RPM, minimum flow and stage limits.
-Head and shaft power scale with stage count; NPSHr does not. BB3 remains
-maximum-diameter only. BB4 LO keeps the measured maximum diameter and can
+Head and shaft power scale with stage count; NPSHr does not. Registered BB3
+LO selection is maximum-diameter only except for `BB3_LO_SCSK_100-70_453`.
+This 100-70 curve can be selected at 3–12 stages. It interpolates within the
+published head traces and applies a preliminary head allowance that rises
+linearly from 0% at maximum diameter to 5% at minimum diameter. The trim
+solver uses that same allowance to meet the requested head. Power and NPSHr use the higher in-range
+full-impeller reading at the duty and corresponding flows; the estimates require
+manufacturer verification. The uncut impeller retains its measured trace.
+For viscous duties, the 100-70 selection applies the existing viscosity
+correction using the water best-efficiency point and head per stage. It
+solves for the requested head on the corrected curve, within the traced
+flow limits and the 3–12 stage range. The 0–5% trim allowance still applies,
+and viscosity-corrected performance and NPSHr remain preliminary estimates.
+BB4 LO keeps the measured maximum diameter and can
 estimate trims between its measured minimum and maximum head curves. Trim
 efficiency uses the lower of the plotted and power-derived values at the
 corresponding full-impeller flow. Estimated NPSHr uses the larger reference
@@ -228,6 +251,12 @@ value at the duty and corresponding flows without extrapolation. These
 estimates require vendor confirmation. The LO register stores the source's
 3–15 stage range plus any listed exceptions. Unknown stage basis, conflicting
 identities, or flagged engineering data remain in the library but cannot be selected.
+
+The native XDA 3x6x11.75A curve (BB3_418) uses the vector traces from
+`3x6x11.75a.pdf`, drawing MSD2-818.435-51-11-00 at 2960 rpm. The five head
+and power curves are stored in metric units on a one-stage basis; NPSHr
+uses the drawing's shared trace. The legacy hydraulic identifier and its
+catalog operating limits remain unchanged.
 
 For native BB4/BB5 records, a distinct suction impeller can be used only when
 it is marked as a suction impeller and linked to the same pump property with

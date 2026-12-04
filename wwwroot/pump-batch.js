@@ -2,13 +2,29 @@ const key = 'cfl.pumpBatch';
 const $ = selector => document.querySelector(selector);
 const dutyKey = duty => JSON.stringify(Object.entries(duty ?? {})
   .filter(([, value]) => value != null && value !== '').sort(([a], [b]) => a.localeCompare(b)));
+const hydraulicDutyKey = ({ secondaryFlow, ...duty } = {}) => dutyKey(duty);
 const samePump = (pump, previous) => previous && ['family', 'size', 'curve', 'stages', 'rpm', 'diameter', 'group']
   .every(field => pump[field] === previous[field]);
 const sameRating = (pump, previous) => ['efficiency', 'npshr']
   .every(field => (pump.ratingOverride?.[field] ?? null) === (previous.ratingOverride?.[field] ?? null));
 const pumpName = pump => (pump.modelSeries ?? pump.series ?? pump.family) + ' ' + pump.size;
+const flowNumber = new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 2 });
 
-export function mountBatch({ readItem, readSelection, openItem, search, isConnectionError, importFile, exportItems, transfer, supportsFirstStageSuction }) {
+export function flowWarning(review, flow) {
+  if (!review) return '';
+  const minimum = review.minimumStableFlow == null ? '目录未注明最小连续稳定流量' :
+    (review.minimumEstimated ? '曲线估算' : '目录') + '最小连续稳定流量 ' +
+      flowNumber.format(review.minimumStableFlow) + ' m³/h';
+  const duty = '工况流量 ' + flowNumber.format(flow) + ' m³/h';
+  if (review.belowMinimum) return duty + ' 低于' + minimum + '，未列为选型结果。';
+  if (review.minimumNeeded) return '超出自动选型范围，且' + minimum + '。请向厂家核实。';
+  if (!review.outsidePreferred) return '';
+  const range = flowNumber.format(review.preferredMin) + '–' + flowNumber.format(review.preferredMax) + ' m³/h';
+  return duty + ' 超出首选流量范围（' + range + '）；' + minimum + '。请向厂家核实。';
+}
+
+export function mountBatch({ readItem, readSelection, openItem, search, isConnectionError, importFile, exportItems, transfer,
+  supportsFirstStageSuction, hasRatingDraft }) {
   let items = [];
   try { items = JSON.parse(sessionStorage.getItem(key) || '[]'); } catch {}
   const suctionPolicy = key + '.firstStageSuction';
@@ -19,6 +35,61 @@ export function mountBatch({ readItem, readSelection, openItem, search, isConnec
         Object.assign(item, { pump: null, confirmed: false, error: '首级吸入规则已更新，请重新选型。' });
     }
     sessionStorage.setItem(suctionPolicy, '1');
+  }
+  const flowPolicy = key + '.exactModelFlow';
+  if (!sessionStorage.getItem(flowPolicy)) {
+    // Exact-model searches can gain candidates and change previously saved result indices.
+    for (const item of items) {
+      if (item.pump && item.duty?.family && item.duty?.size)
+        Object.assign(item, { pump: null, confirmed: false, error: '型号流量规则已更新，请重新选型。' });
+    }
+    sessionStorage.setItem(flowPolicy, '1');
+  }
+  const bb3Policy = key + '.xdaSeries';
+  if (!sessionStorage.getItem(bb3Policy)) {
+    for (const item of items) {
+      if (/^MSD(?:2|D|-D|-DD)?$/i.test(item.duty?.family ?? '')) item.duty.family = 'XDA';
+      if (item.pump && (item.duty?.family === 'XDA' ||
+          (item.pump.apiType === 'BB3' && item.pump.modelSeries !== 'XDA'))) {
+        // Widening the XDA filter can shift indices. Keep the choice for matching, not for export.
+        item.previousBb3 = item.pump;
+        item.pump = null;
+        item.error = 'BB3 已归入 XDA，请重新选型。';
+      }
+    }
+    sessionStorage.setItem(bb3Policy, '1');
+  }
+  const headCurvePolicy = key + '.bb3418Pdf';
+  if (!sessionStorage.getItem(headCurvePolicy)) {
+    for (const item of items) {
+      const previous = item.pump ?? item.previousBb3;
+      const { family, size, apiType } = item.duty ?? {};
+      if (!previous || (family && !/^(XDA|MSD)$/i.test(family)) ||
+          (size && !/^3x6x11\.75A$/i.test(size)) ||
+          (apiType && !/^(BB3|All \/ 全部)$/i.test(apiType))) continue;
+      // The corrected curve can change ranking, and its old manual rating is not comparable.
+      if (previous.curve === 'BB3_418') {
+        delete item.previousBb3;
+        item.confirmed = false;
+      } else item.previousBb3 = previous;
+      item.pump = null;
+      item.error = 'BB3_418 曲线已修正，请重新选型。';
+    }
+    sessionStorage.setItem(headCurvePolicy, '1');
+  }
+  const loTrimPolicy = key + '.lo10070ViscosityStageLimits';
+  if (!sessionStorage.getItem(loTrimPolicy)) {
+    for (const item of items) {
+      const { family, size, apiType } = item.duty ?? {};
+      if (!item.pump || (family && !/^(XDA|SCSK)$/i.test(family.trim())) ||
+          (size && size.trim() !== '100-70') ||
+          (apiType && !/^(BB3|All \/ 全部)$/i.test(apiType.trim()))) continue;
+      // Keep the previous curve as a preference, but refresh its result index before export.
+      item.previousBb3 = item.pump;
+      item.pump = null;
+      item.error = '100-70 黏度修正与级数限制已更新，请重新选型。';
+    }
+    sessionStorage.setItem(loTrimPolicy, '1');
   }
   let active;
   let busy = false;
@@ -31,8 +102,12 @@ export function mountBatch({ readItem, readSelection, openItem, search, isConnec
   function refreshConfirmation() {
     const item = activeItem();
     const preview = item && !busy ? readSelection() : null;
-    const saved = preview && item.confirmed && samePump(preview.pump, item.pump) && sameRating(preview.pump, item.pump) &&
-      dutyKey(preview.duty) === dutyKey(item.duty);
+    const matching = preview && samePump(preview.pump, item.pump) && dutyKey(preview.duty) === dutyKey(item.duty);
+    const ratingChanged = matching && !sameRating(preview.pump, item.pump);
+    const saved = matching && item.confirmed && !ratingChanged;
+    const pending = !!item && (hasRatingDraft() || ratingChanged);
+    $('#batch-export').disabled = busy || pending || !items.length || !items.every(item => item.pump);
+    $('#batch-transfer').disabled = busy || pending || !items.some(item => item.pump);
     confirm.disabled = !preview || !!saved;
     confirm.classList.toggle('is-confirmed', !!saved);
     confirm.lastElementChild.textContent = saved ? '已确认选型' : '确认选型';
@@ -41,15 +116,13 @@ export function mountBatch({ readItem, readSelection, openItem, search, isConnec
   function updateItem(item, entry) {
     if (item.details.proposalNotes) entry.details.proposalNotes = item.details.proposalNotes;
     if (item.importIssues?.length) item.reviewedImportIssues = item.importIssues;
+    if (entry.pump || dutyKey(item.duty) !== dutyKey(entry.duty)) delete item.previousBb3;
     Object.assign(item, entry, { error: null, importIssues: [] });
   }
 
   function refresh() {
     sessionStorage.setItem(key, JSON.stringify(items));
-    const ready = items.length > 0 && items.every(item => item.pump);
     $('#batch-search').disabled = busy || !items.length;
-    $('#batch-export').disabled = busy || !ready;
-    $('#batch-transfer').disabled = busy || !items.some(item => item.pump);
     $('#batch-add').disabled = busy || (!active && items.length >= 30);
     $('#batch-import').disabled = busy || items.length >= 30;
     $('#batch-add').textContent = active ? '更新设备项' : '添加设备项';
@@ -77,9 +150,11 @@ export function mountBatch({ readItem, readSelection, openItem, search, isConnec
       open.onclick = () => { active = item.id; refresh(); openItem(item); };
       row.insertCell().append(open);
       for (const value of [item.duty.flow, item.duty.head, item.pump ?
-        pumpName(item.pump) + ' / ' + item.pump.rpm + ' rpm' :
+        pumpName(item.pump) + ' / ' + item.pump.rpm + ' rpm' +
+          (item.pump.flowReview?.outsidePreferred ? ' · 超出首选范围' : '') :
         item.importIssues?.join(' ') || item.error || '待选型'])
         row.insertCell().textContent = value ?? '—';
+      if (item.pump?.flowReview?.outsidePreferred) row.cells[3].title = flowWarning(item.pump.flowReview, item.duty.flow);
       const remove = document.createElement('button');
       remove.type = 'button'; remove.textContent = '移除'; remove.disabled = busy;
       remove.onclick = () => { if (active === item.id) active = undefined; items = items.filter(i => i !== item); refresh(); };
@@ -101,7 +176,7 @@ export function mountBatch({ readItem, readSelection, openItem, search, isConnec
     if (!entry) return;
     const existing = activeItem();
     if (existing) {
-      if (dutyKey(existing.duty) !== dutyKey(entry.duty)) {
+      if (hydraulicDutyKey(existing.duty) !== hydraulicDutyKey(entry.duty)) {
         existing.pump = null;
         existing.confirmed = false;
       }
@@ -145,15 +220,18 @@ export function mountBatch({ readItem, readSelection, openItem, search, isConnec
       status.textContent = '批量选型：' + (index + 1) + ' / ' + items.length;
       if (item.importIssues?.length) continue;
       try {
-        const results = await search(item.duty);
-        const previous = item.pump;
+        const { results, rejection } = await search(item.duty);
+        const previous = item.pump ?? item.previousBb3;
         const matched = results.find(pump => samePump(pump, previous));
-        item.pump = matched && previous.ratingOverride ? { ...previous, index: matched.index } :
+        item.pump = matched && previous.ratingOverride ? { ...previous, index: matched.index,
+          series: matched.series, modelSeries: matched.modelSeries, flowReview: matched.flowReview } :
           matched ?? (item.confirmed ? null : results[0] ?? null);
+        delete item.previousBb3;
         const restrictions = [item.duty.size && '型号 ' + item.duty.size, item.duty.stages != null && item.duty.stages + ' 级', item.duty.clearance,
           item.duty.firstStageSuction === 'Double' && '首级双吸'].filter(Boolean).join(' / ');
-        item.error = item.pump ? null : item.confirmed ? '已确认泵型未匹配，请重新确认。' :
-          restrictions ? '无匹配泵型（' + restrictions + '）' : '无匹配泵型';
+        item.error = item.pump ? null : flowWarning(rejection, item.duty.flow) ||
+          (item.confirmed ? '已确认泵型未匹配，请重新确认。' :
+            restrictions ? '无匹配泵型（' + restrictions + '）' : '无匹配泵型');
       } catch (error) {
         if (isConnectionError(error)) throw error;
         item.pump = null;
@@ -176,7 +254,7 @@ export function mountBatch({ readItem, readSelection, openItem, search, isConnec
     count: () => items.length,
     preferred(duty) {
       const item = activeItem();
-      return item && dutyKey(item.duty) === dutyKey(duty) ? item.pump : null;
+      return item && hydraulicDutyKey(item.duty) === hydraulicDutyKey(duty) ? item.pump ?? item.previousBb3 : null;
     },
     details: () => activeItem()?.details,
     needsReview: () => !!activeItem()?.importIssues?.length,
@@ -184,4 +262,4 @@ export function mountBatch({ readItem, readSelection, openItem, search, isConnec
   };
 }
 
-export { samePump, dutyKey };
+export { samePump, dutyKey, hydraulicDutyKey };

@@ -6,6 +6,8 @@ namespace ZTools.Offline;
 
 public static class ReportFileName
 {
+    public static string PdfVariant(string stem, bool clean) => clean ? stem + "_Clean" : stem;
+
     public static string Curve(string? tag, string? service, string pump, int rpm) =>
         Join("Curve", tag, service, pump, rpm.ToString(CultureInfo.InvariantCulture) + "RPM", "V0");
 

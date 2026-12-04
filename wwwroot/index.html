@@ -28,6 +28,7 @@
       <a href="#submissions" data-view="submissions"><i data-lucide="files"></i> 提交资料</a>
     </nav>
     <div class="masthead-actions">
+      <button id="clean-pdf" type="button" aria-pressed="false" title="切换曲线、GA、SEC、PID 的 PDF 背景水印">PDF 无水印</button>
       <button class="icon-button" id="open-version-log" type="button" title="版本记录" aria-label="版本记录"><i data-lucide="history"></i></button>
       <button class="icon-button" id="install" type="button" title="安装工作台" aria-label="安装工作台" hidden><i data-lucide="download"></i></button>
       <button id="exit" type="button"><i data-lucide="log-out"></i> 退出</button>
@@ -78,7 +79,10 @@
           <label>客户名称<input name="client" maxlength="120"></label>
           <label>项目名称<input name="project" maxlength="120"></label>
           <label>客户订单号<input name="customerOrder" maxlength="120"></label>
-          <label>图纸公司名称<input name="company" maxlength="120"></label>
+          <label>图纸公司名称<select name="company">
+            <option>大连凯乐泵业有限公司</option>
+            <option>大连瑞升泵业有限公司</option>
+          </select></label>
           <label>设备位号<input name="tag" maxlength="40"></label>
           <label>设备名称 / 用途<input name="service" maxlength="120"></label>
           <label>设备数量<input name="quantity" type="number" min="1" max="2147483647" step="1"></label>
@@ -93,15 +97,24 @@
         </div>
       </details>
       <form id="duty-form">
-        <label>流量 <span>m³/h</span><input name="flow" type="number" min=".0001" step="any" value="35" required></label>
-        <label>扬程 <span>m</span><input name="head" type="number" min=".0001" step="any" value="55" required></label>
-        <label>介质密度 <span>kg/m³</span><input name="density" type="number" min=".01" step="any" value="1000" required></label>
+        <label>输入单位<select id="duty-units"><option value="metric">公制 Metric</option><option value="us">美制 US GPM</option></select></label>
+        <label>流量 <span id="duty-flow-unit">m³/h</span><input name="flow" type="number" min=".0001" step="any" value="35" required></label>
+        <label>第二工况流量 <span id="duty-secondaryFlow-unit">m³/h</span><input name="secondaryFlow" type="number" min=".0001" step="any" placeholder="可选"></label>
+        <label>扬程 <span id="duty-head-unit">m</span><input name="head" type="number" min=".0001" step="any" value="55" required></label>
+        <label>介质密度 <span id="duty-density-unit">kg/m³</span><input name="density" type="number" min=".01" step="any" value="1000" required></label>
+        <label>介质密度单位<select id="density-unit"><option value="metric">kg/m³</option><option value="us">lb/ft³</option></select></label>
         <label>介质黏度 <span>cP</span><input name="viscosityCp" type="number" min=".000001" step="any" placeholder="按水计算"></label>
-        <label>有效汽蚀余量 <span>m</span><input name="npsha" type="number" min="0" step="any" placeholder="不限"></label>
+        <label>有效汽蚀余量 <span id="duty-npsha-unit">m</span><input name="npsha" type="number" min="0" step="any" placeholder="不限"></label>
         <label>电源频率 <select name="hz"><option value="50">50 Hz</option><option value="60">60 Hz</option></select></label>
         <label>指定转速 <span>rpm</span><input name="rpm" type="number" min="1" max="100000" step="1" placeholder="不限"></label>
         <label>电机极数 <select name="poles"><option value="">不限</option><option>2</option><option>4</option><option>6</option><option>8</option><option>10</option><option>12</option></select></label>
-        <label>介质温度 <span>°C</span><input name="temperature" type="number" step="any" placeholder="不限"></label>
+        <div>
+          <label for="duty-temperature">介质温度</label>
+          <div class="duty-temperature-input">
+            <input id="duty-temperature" name="temperature" type="number" step="any" placeholder="不限">
+            <select id="temperature-unit" aria-label="介质温度单位"><option value="metric">°C</option><option value="us">°F</option></select>
+          </div>
+        </div>
         <label>泵系列 <select name="family" disabled><option value="">全部系列</option></select></label>
         <label>泵型号 <select name="size" disabled><option value="">全部型号</option></select></label>
         <label id="x-subtype-label" hidden>X 子型号 <select name="xSubtype" disabled><option value="">X（未指定）</option></select></label>
@@ -143,7 +156,7 @@
         <div class="table-scroll" tabindex="0" aria-label="选型结果">
           <table><thead><tr><th>泵型</th><th>级数</th><th>rpm</th><th>叶轮 mm</th><th>效率 %</th><th>NPSHr m</th><th>功率 kW</th></tr></thead><tbody id="results"></tbody></table>
         </div>
-        <p class="empty" id="empty">输入工况后开始选型。</p>
+        <p class="empty" id="empty" aria-live="polite">输入工况后开始选型。</p>
       </section>
       <section class="detail-panel">
         <div class="print-banner">
@@ -155,11 +168,13 @@
             <h2 id="selection-title">性能曲线</h2>
             <p id="selection-subtitle"></p>
             <p id="selection-original" hidden></p>
-            <p id="selection-status" hidden></p>
+            <p id="selection-status" aria-live="polite" hidden></p>
+            <p id="secondary-point-status" class="secondary-point-status" role="status" hidden></p>
           </div>
           <div class="tools">
             <button id="confirm-pump" class="primary" type="button" title="保存到正在编辑的设备项" disabled><i data-lucide="check"></i> <span>确认选型</span></button>
             <button id="open-pump-model" type="button" hidden title="查看对应尺寸的参考装配"><i data-lucide="box"></i> 三维</button>
+            <label class="curve-display-option"><input id="show-preferred-region" type="checkbox" checked> 优选运行区</label>
             <select class="curve-pdf-language" aria-label="曲线 PDF 语言" title="曲线 PDF 语言">
               <option value="en">English</option><option value="zh">中文</option>
             </select>

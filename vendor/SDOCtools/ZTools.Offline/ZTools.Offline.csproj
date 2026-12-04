@@ -14,6 +14,7 @@
     <EmbeddedResource Include="..\Resources\Drawings\GA.dwg;..\Referrings\Ztools\TEMPLATE\PID.dwg;..\Referrings\Ztools\TEMPLATE\SEC.dwg;..\Resources\Workbooks\ZTools.xls" LogicalName="ZTools.Templates.%(Filename)%(Extension)" />
     <EmbeddedResource Include="Fonts\NotoSansSC-Regular.ttf" LogicalName="ZTools.Fonts.NotoSansSC.ttf" />
     <EmbeddedResource Include="Assets\cfl-drawing-watermark.png" LogicalName="ZTools.Branding.CflDrawingWatermark.png" />
+    <EmbeddedResource Include="Assets\risen-pump.jpg" LogicalName="ZTools.Branding.RisenPump.jpg" />
     <EmbeddedResource Include="..\Resources\Workbooks\Input.xlsx" LogicalName="ZTools.Templates.Input.xlsx" />
     <EmbeddedResource Include="..\Resources\Drawings\SectionDetails\*.png" LogicalName="ZTools.SectionDetails.%(Filename)%(Extension)" />
     <Compile Include="..\ZTools.Standalone\SectionDetailImages.cs" Link="Shared\SectionDetailImages.cs" />

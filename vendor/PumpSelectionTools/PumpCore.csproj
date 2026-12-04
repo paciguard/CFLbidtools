@@ -10,6 +10,7 @@
     <EmbeddedResource Include="Resources/Hydcalc/BB34Curves.json.gz" LogicalName="PumpSelectionTools.Hydcalc.BB34Curves.json.gz" />
     <EmbeddedResource Include="Resources/Hydcalc/SMCurves.json" LogicalName="PumpSelectionTools.Hydcalc.SMCurves.json" />
     <EmbeddedResource Include="Resources/Hydcalc/K50551-PDF21.json" LogicalName="PumpSelectionTools.Hydcalc.K50551-PDF21.json" />
+    <EmbeddedResource Include="Resources/Hydcalc/BB3_418-PDF.json" LogicalName="PumpSelectionTools.Hydcalc.BB3_418-PDF.json" />
     <EmbeddedResource Include="Resources/Hydcalc/Ahlstar*.json" LogicalName="PumpSelectionTools.Hydcalc.%(Filename)%(Extension)" />
     <EmbeddedResource Include="Resources/Hydcalc/AhlstarVector.json.gz" LogicalName="PumpSelectionTools.Hydcalc.AhlstarVector.json.gz" />
     <EmbeddedResource Include="Resources/Hydcalc/AhlstarRaster.json.gz" LogicalName="PumpSelectionTools.Hydcalc.AhlstarRaster.json.gz" />

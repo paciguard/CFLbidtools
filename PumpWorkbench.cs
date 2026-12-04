@@ -11,7 +11,8 @@ using ZTools.Offline;
 public sealed record PumpRequest(double Flow, double Head, double Density = 1000, int Hz = 50,
     int? Rpm = null, int? Poles = null, double? Npsha = null, double? Temperature = null,
     string? Family = null, string? ApiType = null, double? ViscosityCp = null, string? XSubtype = null,
-    int? Stages = null, string? Clearance = null, string? FirstStageSuction = null, string? Size = null)
+    int? Stages = null, string? Clearance = null, string? FirstStageSuction = null, string? Size = null,
+    double? SecondaryFlow = null)
 {
     internal bool RequiresDoubleSuctionFirstStage() => FirstStageSuction?.Trim().ToUpperInvariant() switch
     {
@@ -46,16 +47,19 @@ public sealed record PumpRequest(double Flow, double Head, double Density = 1000
     }
 }
 public sealed record PumpRatingOverride(double? Efficiency = null, double? Npshr = null);
-public sealed record CurveRequest(PumpRequest Duty, int Index, int Width = 960, double PreferredMin = .7, double PreferredMax = 1.2,
-    PumpRatingOverride? RatingOverride = null);
+public sealed record CurveRequest(PumpRequest Duty, int Index, int Width = 960,
+    double PreferredMin = HydcalcSizing.PreferredMinRatio, double PreferredMax = HydcalcSizing.PreferredMaxRatio,
+    PumpRatingOverride? RatingOverride = null, string? Units = null, bool ShowPreferredRegion = true);
 public sealed record CurvePdfRequest(PumpRequest Duty, int Index, PumpProjectDetails? Details,
-    PumpRatingOverride? RatingOverride = null, string? Language = null);
+    PumpRatingOverride? RatingOverride = null, string? Language = null, bool Clean = false, string? Units = null,
+    bool ShowPreferredRegion = true);
 public sealed record PumpTrimSample(double FlowM3h, double? HeadM, double? ShaftPowerKw, double? EfficiencyPercent,
     double? NpshrM, string? NpshrSource);
 public sealed record PumpTrimPoint(double Diameter, double? Head, double? Efficiency, double? Npshr, string? NpshrSource,
     bool NpshrInterpolated, PumpTrimSample[] Samples);
 public sealed record PumpTrimPreview(string Series, string Size, string Curve, int Rpm, int SourceRpm,
     string SourceFile, int SourcePage, double Flow, double RequestedHead, PumpTrimPoint[] Points, string[] Plots);
+public sealed record PumpSearchReview(PumpHit[] Results, HydcalcFlowReview? Rejection);
 public sealed record PumpHit(int Index, string Family, string Size, string ApiType, string Suction,
     string FlowType, string Group, string Curve, int Stages, int Rpm, double MinDiameter, double Diameter,
     double MaxDiameter, double Head, double Efficiency, double Npshr, double Power, double? MotorKw,
@@ -63,7 +67,7 @@ public sealed record PumpHit(int Index, string Family, string Size, string ApiTy
     int? SourceRpm = null, bool InterpolatedTrim = false, string? NpshrSource = null, int? SourcePage = null,
     StageRange? StageLimits = null, string? Clearance = null, PumpRatingOverride? RatingOverride = null,
     string? SharedHydraulicApiType = null, string? FirstStageCurve = null, string? LaterStageCurve = null,
-    double? FirstStageDiameterMm = null)
+    double? FirstStageDiameterMm = null, HydcalcFlowReview? FlowReview = null, double? TrimHeadAllowancePercent = null)
 {
     public string ModelSeries => XSubtype ?? Series;
     public bool TrimPerformanceEstimated => NpshrSource == PdfTrimCurves.LoTrimEstimatedNpshr;
@@ -118,7 +122,7 @@ public sealed class PumpWorkbench
         var bb2 = Bb2Catalog.Records.Where(curve => curve.AvailableForSelection);
         var sizes = catalog.Curves.Where(curve => curve.AvailableForSelection && !curve.IsFirstStageOnly &&
                 SeriesEnabled(curve.Family, curve.Series))
-            .Select(curve => (Series: PumpFamilyPolicy.DisplaySeries(curve.Family, curve.Series, curve), curve.Size))
+            .Select(curve => (curve.Series, curve.Size))
             .Concat(PumpTableCache.Rows.Where(row => row.PumpType == "Z").Select(row => (Series: "X", Size: row.PumpSize)))
             .Concat(ahlstar.Select(curve => (Series: curve.Family, curve.Size)))
             .Concat(bb2.Select(curve => (Series: curve.Series, curve.Size)))
@@ -148,6 +152,7 @@ public sealed class PumpWorkbench
         var verified = AhlstarCatalog.VerifiedTraces.ToDictionary(curve => curve.Page);
         var aReference = PdfTrimCurves.For("K50551");
         var aSource = ahlstar.Records.Single(curve => curve.Page == aReference.Page);
+        const string waterOnly = "Water selection only; viscosity correction is not validated for this curve.";
         CurveLibraryEntry Imported(AhlstarSourceRecord source)
         {
             verified.TryGetValue(source.Page, out var data);
@@ -155,18 +160,29 @@ public sealed class PumpWorkbench
             return new("AHLSTAR-" + source.Page, source.Family, source.Family, data != null, source.Size,
                 source.CurveNumber, source.CurveNumber, source.CurveNumber, source.Rpm,
                 diameters.Length == 0 ? null : diameters.Min(), diameters.Length == 0 ? null : diameters.Max(),
-                data?.Impellers.Sum(impeller => impeller.Head.Length) ?? 0, [],
+                data?.Impellers.Sum(impeller => impeller.Head.Length) ?? 0,
+                data != null && !data.SupportsViscosity(source.Family) ? [waterOnly] : [],
                 source, ahlstar.SourceFile, data?.Impellers.Select(i => i.DiameterMm).ToArray() ?? source.PlottedDiametersMm);
         }
         var all = HydcalcCatalog.Bundled.Curves.Select(curve =>
-            new CurveLibraryEntry(curve.Id, curve.Family,
-                PumpFamilyPolicy.DisplaySeries(curve.Family, curve.AvailableForSelection ? curve.Series : curve.Family, curve),
+        {
+            var source = PdfTrimCurves.For(curve.CurveNumber);
+            if (source is { SourceCurveNumber: not null })
+                return new CurveLibraryEntry(curve.Id, curve.Family, curve.Series, curve.AvailableForSelection,
+                    curve.Size, curve.Name, curve.CurveNumber, curve.OriginalCurveNumber, source.Rpm,
+                    source.MinDiameter, source.MaxDiameter, source.Impellers.Sum(impeller => impeller.Head.Length),
+                    NativeCurveNotes(curve).Append($"Source PDF: {source.SourceCurveNumber}; head and power per stage; common NPSHr trace.").ToArray(),
+                    SourceFile: source.SourceFile, TracedDiametersMm: source.Impellers.Select(impeller => impeller.DiameterMm).ToArray(),
+                    Clearance: HydcalcClearances.Label(curve.Clearance), SourcePage: source.Page);
+            return new CurveLibraryEntry(curve.Id, curve.Family,
+                curve.AvailableForSelection ? curve.Series : curve.Family,
                 curve.AvailableForSelection, curve.Size, curve.Name, curve.CurveNumber, curve.OriginalCurveNumber,
                 curve.Rpm, curve.Name == "K50551" ? aReference.MinDiameter : curve.MinDiameterMm,
                 curve.MaxDiameterMm, curve.Points.Count, NativeCurveNotes(curve),
                 curve.Name == "K50551" ? aSource : null, curve.Name == "K50551" ? ahlstar.SourceFile : null,
                 curve.Name == "K50551" ? aReference.Impellers.Select(i => i.DiameterMm).ToArray() : null,
-                HydcalcClearances.Label(curve.Clearance)))
+                HydcalcClearances.Label(curve.Clearance));
+        })
             .Concat(ahlstar.Records.Where(source => source.Page != aSource.Page).Select(Imported))
             .Concat(Bb2Catalog.Records.Select(source =>
             {
@@ -175,7 +191,7 @@ public sealed class PumpWorkbench
                     source.Size, source.WorkbookLabel, source.CurveNumber, source.OriginalCurveNumber,
                     source.Rpm, diameters.Min(), diameters.Max(),
                     source.Traces.Sum(trace => trace.Segments.Sum(segment => segment.Length)),
-                    source.SelectionBlockers.Concat(source.Notes).ToArray(),
+                    source.SelectionBlockers.Concat(source.Notes).Concat(source.AvailableForSelection ? [waterOnly] : Array.Empty<string>()).ToArray(),
                     SourceFile: source.SourceFile, TracedDiametersMm: diameters, SourcePage: source.SourcePage);
             }))
             .Concat(SmCatalog.Bundled.Records.Select(source =>
@@ -185,7 +201,7 @@ public sealed class PumpWorkbench
                     source.AvailableForSelection, source.Size, SmCatalog.Family + source.Size, source.CurveNumber,
                     source.OriginalCurveNumber, source.Rpm, diameters.Length == 0 ? null : diameters[0],
                     diameters.Length == 0 ? null : diameters[^1], source.Impellers.Sum(impeller => impeller.Head.Length),
-                    source.AvailableForSelection ? ["原型 SM · 扫描图估算"] : ["原型 SM · 仅登记，性能曲线待核验"],
+                    source.AvailableForSelection ? ["原型 SM · 扫描图估算", waterOnly] : ["原型 SM · 仅登记，性能曲线待核验"],
                     SourceFile: SmCatalog.Bundled.SourceFile, TracedDiametersMm: diameters, SourcePage: source.SourcePage);
             }))
             .Concat(RegisteredMultistageCatalog.Records.Select(source =>
@@ -193,11 +209,17 @@ public sealed class PumpWorkbench
                 var diameters = source.DiametersMm;
                 var series = string.Join(" / ", source.ApplicableSeries);
                 var notes = source.SelectionBlockers.Concat(source.Notes);
-                if (source.SupportsTrimEstimates)
+                if (source.MaxTrimHeadDropPercent > 0)
+                    notes = notes.Where(note => note != RegisteredMultistageCatalog.FullTrimSourceNote)
+                        .Append($"User-confirmed stage range: {source.StageLimits[0]}-{source.StageLimits[1]}.")
+                        .Append($"Trim head allowance varies with diameter from 0% to {source.MaxTrimHeadDropPercent:0.#}%. Power and NPSHr are preliminary estimates from the maximum impeller.")
+                        .Append("Viscous duties use the water BEP head per stage and retain the measured flow limits. Verify estimates with the manufacturer.");
+                else if (source.SupportsTrimEstimates)
                     notes = notes.Where(note => note != RegisteredMultistageCatalog.FullTrimSourceNote)
                         .Append("Identical stages at published RPM; reduced-impeller ratings are estimates.")
                         .Append("Mixed-stage use requires a confirmed native MC/MD/GSG first-stage pairing.")
                         .Append("XMR (BB5): in-line only.");
+                if (source.AvailableForSelection && source.MaxTrimHeadDropPercent <= 0) notes = notes.Append(waterOnly);
                 return new CurveLibraryEntry(source.CurveNumber, source.ApiType == "BB3" ? "SCSK" : series, series,
                     source.AvailableForSelection, source.Size, source.SourceModel, source.CurveNumber, source.OriginalCurveNumber,
                     source.Rpm, diameters.Length == 0 ? null : diameters[0], diameters.Length == 0 ? null : diameters[^1],
@@ -226,10 +248,12 @@ public sealed class PumpWorkbench
         return notes.ToArray();
     }
 
-    public PumpHit[] Search(PumpRequest duty)
+    public PumpHit[] Search(PumpRequest duty) => SearchWithFlowReview(duty).Results;
+
+    public PumpSearchReview SearchWithFlowReview(PumpRequest duty)
     {
-        var matches = Find(duty, out var subtype);
-        return matches.Select((item, index) => Summarize(item, duty.Density, duty.Hz, index, subtype)).ToArray();
+        var matches = Find(duty, out var subtype, out var rejection);
+        return new(matches.Select((item, index) => Summarize(item, duty.Density, duty.Hz, index, subtype)).ToArray(), rejection);
     }
 
     public PumpTrimPreview[] TrimPreview(PumpRequest duty) => BuildTrimPreviews(duty, includePlots: true);
@@ -247,14 +271,14 @@ public sealed class PumpWorkbench
         {
             if (!curve.AvailableForSelection || !MatchesSeries(duty.Family, curve.Family, curve.Series) ||
                 !HydcalcDuty.MatchesSize(duty.Size, curve.Size) ||
-                (viscosity > 1 && curve.Family is not ("A" or "APP")) ||
                 !PumpFamilyPolicy.MatchesApiType(curve.Family, duty.ApiType) ||
                 !curve.Metadata.TryGetValue("ReferenceDiametersMm", out var diameters) ||
                 curve.MaxDiameterMm is not > 0 || curve.Rpm is not > 0 || curve.Issues.Count != 0)
                 continue;
 
             var reference = PdfTrimCurves.For(curve.CurveNumber);
-            if (reference == null || (duty.Stages is int stages && stages != reference.Stages) ||
+            if (reference == null || (viscosity > 1 && !reference.SupportsViscosity(curve.Family)) ||
+                (duty.Stages is int stages && stages != reference.Stages) ||
                 (clearance != null && curve.Clearance != clearance)) continue;
             var rpm = duty.Rpm ?? (int)Math.Round(curve.Rpm.Value);
             if (rpm != reference.Rpm && Math.Abs(rpm - curve.Rpm.Value) > 1e-6) continue;
@@ -351,7 +375,7 @@ public sealed class PumpWorkbench
 
     public PumpHit GetSelection(PumpRequest duty, int index, PumpRatingOverride? ratingOverride = null)
     {
-        var matches = Find(duty, out var subtype);
+        var matches = Find(duty, out var subtype, out _);
         if (index < 0 || index >= matches.Count) throw new ArgumentException("Select a valid pump result.");
         var selection = matches[index];
         return ApplyRating(Summarize(selection, duty.Density, duty.Hz, index, subtype), duty, selection, ratingOverride);
@@ -365,7 +389,7 @@ public sealed class PumpWorkbench
         {
             pump = summary,
             report,
-            plots = plots.Select((plot, index) => ExportPlot(plot, width, index == 0 ? 380 : 190)).ToArray(),
+            plots = plots.Select((plot, index) => ExportPlot(plot, width, index == 0 ? 415 : 205)).ToArray(),
             printPlots = plots.Select(ExportPrintPlot).ToArray()
         };
     }
@@ -389,21 +413,24 @@ public sealed class PumpWorkbench
                 document.Content.CopyTo(entry);
             }
         }
-        return new("Curves_V0.zip", "application/zip", new MemoryStream(output.ToArray(), writable: false));
+        string name = ReportFileName.PdfVariant("Curves_V0", requests.All(request => request.Clean));
+        return new(name + ".zip", "application/zip", new MemoryStream(output.ToArray(), writable: false));
     }
 
     internal static WorkbenchDownload CreateCurvePdf(CurvePdfRequest request)
     {
         var locale = new PumpCurvePdfLocale(request.Language);
-        var (plots, pump, report) = BuildReport(new(request.Duty, request.Index, RatingOverride: request.RatingOverride));
+        var (plots, pump, report) = BuildReport(new(request.Duty, request.Index,
+            RatingOverride: request.RatingOverride, Units: request.Units, ShowPreferredRegion: request.ShowPreferredRegion));
         string name = ReportFileName.Curve(request.Details?.Tag, request.Details?.Service, pump.ModelSeries + pump.Size, pump.Rpm);
-        return new(name + ".pdf", "application/pdf",
-            new MemoryStream(PumpCurvePdf.Create(plots, pump, request.Duty, report, request.Details, locale), writable: false));
+        return new(ReportFileName.PdfVariant(name, request.Clean) + ".pdf", "application/pdf",
+            new MemoryStream(PumpCurvePdf.Create(plots, pump, request.Duty, report, request.Details, locale,
+                request.Clean, usFirst: request.Units == "us"), writable: false));
     }
 
     internal static (PlotModel[] Plots, PumpHit Pump, PumpReportMetrics Report) BuildReport(CurveRequest request)
     {
-        var results = Find(request.Duty, out var subtype);
+        var results = Find(request.Duty, out var subtype, out _);
         if (request.Index < 0 || request.Index >= results.Count) throw new ArgumentException("Select a valid pump result.");
         if (!double.IsFinite(request.PreferredMin) || !double.IsFinite(request.PreferredMax) ||
             request.PreferredMin < 0 || request.PreferredMax <= request.PreferredMin)
@@ -415,28 +442,126 @@ public sealed class PumpWorkbench
         var plots = HydcalcSelectionPlotter.Create(pump, density, Efficiency(pump),
             preferredMin: request.PreferredMin, preferredMax: request.PreferredMax, series: summary.ModelSeries);
         if (summary.RatingOverride != null) AdjustRatingPlots(plots, request.Duty, baseline, summary);
-        var flowPlots = pump.ViscosityCst > 1 ? plots : new[] { plots[0] };
-        var maximum = flowPlots.SelectMany(plot => plot.Series.OfType<LineSeries>()).SelectMany(series => series.Points)
-            .Where(point => double.IsFinite(point.X)).Max(point => point.X);
-        var stepEstimate = maximum / 5;
-        var magnitude = Math.Pow(10, Math.Floor(Math.Log10(stepEstimate)));
-        var step = new[] { 1.0, 2.0, 2.5, 5.0, 10.0 }.First(value => value * magnitude >= stepEstimate) * magnitude;
-        var limit = Math.Ceiling(maximum / step) * step;
-        foreach (var plot in plots)
-        {
-            var flow = plot.Axes.Single(axis => axis.Position == AxisPosition.Bottom);
-            flow.Minimum = 0;
-            flow.Maximum = limit;
-            flow.MajorStep = step;
-            flow.MinorStep = step / 5;
-            plot.PlotMargins = new OxyThickness(58, double.NaN, 65, 45);
-            plot.Background = OxyColors.Transparent;
-        }
-
         var report = PumpReportMetrics.Read(plots, summary, request.Duty, pump, MotorSizingMargin(summary.Power));
         for (int index = 0; index < plots.Length; index++)
             PlotCurveFit.Apply(plots[index], index == 1 && pump.PdfReference != null ? pump.Flow : null);
+        if (request.Duty.SecondaryFlow is double flow)
+        {
+            var rated = plots[0].Series.OfType<LineSeries>().Single(line => line.Title.StartsWith("Rated D=", StringComparison.Ordinal));
+            if (PumpReportMetrics.Interpolate(rated.Points, flow) is > 0 and var head)
+            {
+                var point = new ScatterSeries { Title = "Duty point 2", MarkerType = MarkerType.Diamond, MarkerSize = 5,
+                    MarkerFill = OxyColors.White, MarkerStroke = OxyColor.FromRgb(168, 78, 8), MarkerStrokeThickness = 2 };
+                point.Points.Add(new ScatterPoint(flow, head));
+                plots[0].Series.Add(point);
+                report = report with { SecondaryHead = head };
+            }
+        }
+        SetCurveAxes(plots, pump.ViscosityCst > 1, request.Units);
+        if (!request.ShowPreferredRegion)
+        {
+            var region = plots[0].Series.FirstOrDefault(series => Equals(series.Tag, HydcalcSelectionPlotter.PreferredRegionTag));
+            if (region != null) plots[0].Series.Remove(region);
+        }
         return (plots, summary, report);
+    }
+
+    private static void SetCurveAxes(PlotModel[] plots, bool viscous, string? units)
+    {
+        bool us = units switch
+        {
+            "us" => true,
+            "metric" or null => false,
+            _ => throw new ArgumentException("曲线单位必须为 metric 或 us。")
+        };
+        var vertical = new[]
+        {
+            ("Head (m)", "Head (ft)", PumpUnits.FeetPerMeter),
+            ("NPSHr (m)", "NPSHr (ft)", PumpUnits.FeetPerMeter),
+            ("Power (kW)", "Power (hp)", PumpUnits.HpPerKw)
+        };
+        var longestFlow = (viscous ? plots : plots.Take(1)).SelectMany(plot => plot.Series.OfType<LineSeries>())
+            .SelectMany(line => line.Points).Where(point => double.IsFinite(point.X)).Max(point => point.X);
+        double flowFactor = us ? PumpUnits.GpmPerM3h : 1;
+        double flowStep = CurveAxisStep(longestFlow * flowFactor, 5);
+        double flowLimit = Math.Ceiling(longestFlow * flowFactor / flowStep) * flowStep / flowFactor;
+        for (int i = 0; i < plots.Length; i++)
+        {
+            var plot = plots[i];
+            var bottom = plot.Axes.Single(axis => axis.Position == AxisPosition.Bottom);
+            var left = plot.Axes.Single(axis => axis.Position == AxisPosition.Left);
+            var right = plot.Axes.Single(axis => axis.Position == AxisPosition.Right);
+            var (metricTitle, usTitle, factor) = vertical[i];
+            double yFactor = us ? factor : 1;
+            double yLimit = left.Maximum;
+            if (i == 0)
+            {
+                yLimit = plot.Series.OfType<LineSeries>().Where(line => line.YAxisKey != "Efficiency")
+                    .SelectMany(line => line.Points).Where(point => double.IsFinite(point.Y))
+                    .Select(point => point.Y).DefaultIfEmpty(1).Max();
+                yLimit = Math.Max(yLimit, 1) * 1.02;
+                double step = CurveAxisStep(yLimit * yFactor, 5);
+                yLimit = Math.Ceiling(yLimit * yFactor / step) * step / yFactor;
+                right.PositionTier = 1;
+                right.MajorStep = 25;
+                right.MinorStep = 5;
+                right.AxislineStyle = LineStyle.Solid;
+                right.AxislineThickness = .55;
+                right = new LinearAxis { Position = AxisPosition.Right, Key = "AlternateHead" };
+                plot.Axes.Add(right);
+            }
+            string metricFlow = "Flow (m³/h)", usFlow = "Flow (US gpm)";
+            var top = new LinearAxis { Position = AxisPosition.Top, Key = "AlternateFlow" };
+            plot.Axes.Add(top);
+            SetAxis(bottom, us ? usFlow : metricFlow, flowLimit, flowFactor, 5, primary: true);
+            SetAxis(top, us ? metricFlow : usFlow, flowLimit, us ? 1 : PumpUnits.GpmPerM3h, 5, primary: false);
+            SetAxis(left, us ? usTitle : metricTitle, yLimit, yFactor, i == 0 ? 5 : 3, primary: true);
+            SetAxis(right, us ? metricTitle : usTitle, yLimit, us ? 1 : factor, i == 0 ? 5 : 3, primary: false);
+            plot.PlotMargins = new OxyThickness(64, double.NaN, 108, i == 0 ? 38 : 31);
+            plot.AxisTierDistance = 5;
+            plot.Background = OxyColors.Transparent;
+            if (i != 0)
+            {
+                plot.Padding = new OxyThickness(8, 4, 8, 3);
+                plot.TitlePadding = 2;
+                left.MinorStep = left.MajorStep / 2;
+                right.MinorStep = right.MajorStep / 2;
+            }
+            foreach (var axis in plot.Axes)
+            {
+                axis.FontSize = 10;
+                axis.TitleFontSize = 10;
+                axis.ClipTitle = false;
+                if (i != 0)
+                {
+                    axis.MajorTickSize = 4;
+                    axis.MinorTickSize = 2;
+                    axis.AxisTickToLabelDistance = 2;
+                    axis.AxisTitleDistance = axis.Position is AxisPosition.Left or AxisPosition.Right ? 10 : 2;
+                }
+            }
+        }
+    }
+
+    private static void SetAxis(Axis axis, string title, double metricLimit, double factor, int divisions, bool primary)
+    {
+        // Series, overlays and markers keep metric coordinates on the primary axes.
+        axis.Title = title;
+        axis.Minimum = 0;
+        axis.Maximum = primary ? metricLimit : metricLimit * factor;
+        axis.MajorStep = CurveAxisStep(metricLimit * factor, divisions) / (primary ? factor : 1);
+        axis.MinorStep = axis.MajorStep / 5;
+        axis.LabelFormatter = value => (primary ? value * factor : value).ToString("0.########", CultureInfo.InvariantCulture);
+        axis.IsZoomEnabled = axis.IsPanEnabled = false;
+        if (!primary) axis.MajorGridlineStyle = axis.MinorGridlineStyle = LineStyle.None;
+    }
+
+    private static double CurveAxisStep(double limit, int divisions)
+    {
+        double estimate = Math.Max(double.Epsilon, limit / divisions);
+        double magnitude = Math.Pow(10, Math.Floor(Math.Log10(estimate)));
+        return new[] { 1.0, 2.0, 2.5, 5.0, 10.0 }
+            .First(step => step * magnitude >= estimate * (1 - 1e-12)) * magnitude;
     }
 
     private static double ShaftPower(PumpRequest duty, double flow, double head, double efficiency) =>
@@ -524,29 +649,14 @@ public sealed class PumpWorkbench
     private static string ExportPlot(PlotModel plot, int width, int height) =>
         new SvgExporter { Width = width, Height = height, IsDocument = false }.ExportToString(plot);
 
-    private static string ExportPrintPlot(PlotModel plot, int index)
-    {
-        if (index != 0)
-        {
-            foreach (var axis in plot.Axes.Where(axis => axis.Position is AxisPosition.Left or AxisPosition.Right))
-            {
-                axis.FontSize = 10;
-                axis.TitleFontSize = 10;
-                axis.AxisTitleDistance += 6;
-            }
-        }
-        return ExportPlot(plot, 735, index == 0 ? 365 : 130);
-    }
+    private static string ExportPrintPlot(PlotModel plot, int index) =>
+        ExportPlot(plot, 735, index == 0 ? 365 : 156);
 
     private static double Efficiency(HydcalcSelection item) =>
         item.Property.Field(0) == "Z" ? HydcalcZSelection.RatedEfficiency(item) : item.Efficiency;
 
-    private static string SelectionSeries(HydcalcSelection item)
-    {
-        var family = item.Property.Field(0);
-        var series = item.PdfReference != null ? item.Curve.Series : HydcalcCatalog.Bundled.GetSeries(family);
-        return PumpFamilyPolicy.DisplaySeries(family, series, item.SuctionCurve ?? item.Curve);
-    }
+    private static string SelectionSeries(HydcalcSelection item) =>
+        item.PdfReference != null ? item.Curve.Series : HydcalcCatalog.Bundled.GetSeries(item.Property.Field(0));
 
     private static PumpHit Summarize(HydcalcSelection item, double density, int hz, int index, string? subtype)
     {
@@ -561,7 +671,7 @@ public sealed class PumpWorkbench
         if (item.SuctionCurve != null)
             minimum = HydcalcSizing.MinimumTrimRatio(item.Curve, item.SuctionCurve, item.FirstStageTrimRatio) * maximum;
         var suction = item.SuctionCurve is HydcalcCurve inlet ? (inlet.IsDoubleSuction ? "Double" : "Single") :
-            series == "MSD2" ? "Double" : PumpFamilyPolicy.GetSuctionLabel(family);
+            series == "XDA" && item.Curve.IsDoubleSuction ? "Double" : PumpFamilyPolicy.GetSuctionLabel(family);
         return new PumpHit(index, family, item.Property.Field(1), PumpFamilyPolicy.GetApiTypeLabel(family),
             suction, item.FlowType, item.HydraulicGroup,
             item.HydraulicLabel, item.Stages, item.Rpm, minimum, item.DiameterRatio * maximum,
@@ -571,7 +681,8 @@ public sealed class PumpWorkbench
             item.NpshrSource, item.PdfReference is { Page: > 0 } reference ? reference.Page : null, item.StageLimits,
             HydcalcClearances.Label(item.Curve.Clearance), SharedHydraulicApiType: item.PdfReference?.SharedHydraulicApiType,
             FirstStageCurve: item.SuctionCurve?.CurveNumber, LaterStageCurve: item.SuctionCurve == null ? null : item.Curve.CurveNumber,
-            FirstStageDiameterMm: item.FirstStageDiameterMm);
+            FirstStageDiameterMm: item.FirstStageDiameterMm, FlowReview: item.FlowReview,
+            TrimHeadAllowancePercent: item.PdfReference?.TrimHeadAllowancePercent(item.DiameterRatio * maximum));
     }
 
     private static double? MotorRating(double power, int rpm, int hz)
@@ -592,8 +703,8 @@ public sealed class PumpWorkbench
     {
         if (string.IsNullOrWhiteSpace(filter)) return true;
         var key = filter.Trim().ToUpperInvariant();
-        if (series is "MSD" or "MSD2")
-            return series == (key is "MSDD" or "MSD-D" or "MSD-DD" ? "MSD2" : key);
+        if (series == "XDA" && key is "MSD2" or "MSDD")
+            return family is "MSD-D" or "MSD-DD";
         return string.Equals(series, key, StringComparison.OrdinalIgnoreCase) ||
             string.Equals(family, key, StringComparison.OrdinalIgnoreCase);
     }
@@ -607,8 +718,10 @@ public sealed class PumpWorkbench
             throw new ArgumentException("X 子型号必须为 XA、XE、XF、XZX 或 XGP。");
     }
 
-    private static List<HydcalcSelection> Find(PumpRequest duty, out string? subtype)
+    private static List<HydcalcSelection> Find(PumpRequest duty, out string? subtype, out HydcalcFlowReview? rejection)
     {
+        if (duty.SecondaryFlow is double secondary && (!double.IsFinite(secondary) || secondary <= 0))
+            throw new ArgumentException("第二工况流量必须为正数。");
         subtype = ResolveXSubtype(duty);
         bool requireDoubleFirstStage = duty.RequiresDoubleSuctionFirstStage();
         if (duty.Poles is int poles && !HydcalcSizing.Speeds.ContainsKey(Tuple.Create(duty.Hz, poles)))
@@ -619,13 +732,14 @@ public sealed class PumpWorkbench
         {
             Flow = duty.Flow, Head = duty.Head, Density = duty.Density, Hz = duty.Hz, FixedRpm = duty.Rpm,
             Poles = duty.Poles, Npsha = duty.Npsha, TemperatureC = duty.Temperature, ViscosityCst = viscosity,
-            Stages = duty.Stages, Clearance = clearance, Size = duty.Size
+            Stages = duty.Stages, Clearance = clearance, Size = duty.Size,
+            ReviewModelFlow = !string.IsNullOrWhiteSpace(duty.Family) && !string.IsNullOrWhiteSpace(duty.Size)
         };
         var catalog = HydcalcCatalog.Bundled;
         var imported = HydcalcSizing.Search(catalog, input);
         var zPumps = HydcalcZSelection.Search(duty.Flow, duty.Head, duty.Npsha, duty.Hz, duty.Poles, duty.Rpm,
-            viscosity, duty.Stages, clearance);
-        return zPumps.Concat(imported).Concat(AhlstarCatalog.Bundled.Search(input, duty.Family, duty.ApiType))
+            viscosity, duty.Stages, clearance, duty.Size, input.ReviewModelFlow);
+        var matches = zPumps.Concat(imported).Concat(AhlstarCatalog.Bundled.Search(input, duty.Family, duty.ApiType))
             .Concat(Bb2Catalog.Search(input, duty.Family, duty.ApiType))
             .Concat(SmCatalog.Search(input, duty.Family, duty.ApiType))
             .Concat(RegisteredMultistageCatalog.Search(input, duty.Family, duty.ApiType)).Where(item =>
@@ -639,6 +753,12 @@ public sealed class PumpWorkbench
             return suctionMatches && SeriesEnabled(family, series) && item.Curve.AvailableForSelection &&
                 item.SuctionCurve?.AvailableForSelection != false && PumpFamilyPolicy.MatchesApiType(family, duty.ApiType) &&
                 MatchesSeries(duty.Family, family, series) && HydcalcDuty.MatchesSize(duty.Size, item.Property.Field(1));
-        }).OrderByDescending(Efficiency).ThenBy(item => item.Property.Field(0)).ThenBy(item => item.Property.Field(1)).ToList();
+        }).ToList();
+        var eligible = matches.Where(item => item.FlowReview?.Allowed != false)
+            .OrderByDescending(Efficiency).ThenBy(item => item.Property.Field(0)).ThenBy(item => item.Property.Field(1)).ToList();
+        rejection = eligible.Count > 0 ? null : matches.Select(item => item.FlowReview)
+            .Where(item => item?.Allowed == false)
+            .OrderBy(item => item!.MinimumStableFlow ?? double.MaxValue).FirstOrDefault();
+        return eligible;
     }
 }

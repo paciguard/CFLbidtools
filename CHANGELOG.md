@@ -1,10 +1,54 @@
 # CFL Engineering Workbench version log
 
-## Unreleased | 2026-12-02
+## Daily | 2026-12-04
+
+- Added a preferred operating area toggle for the curve preview, print, and single or batch PDFs. It hides the shading and its legend entry together without changing selection limits or warnings.
+
+## Daily | 2026-12-03
+
+- Blocked curve output while rating edits are unapplied and batch output while a changed rating awaits confirmation. Shaft and recommended motor power display in kW or hp without changing the calculation.
+
+- Enabled per-stage viscosity correction for XDA 100-70 and BB3_418. Restored the 3–12 stage limit for XDA 100-70, kept its 0–5% trim allowance, and flagged water-only imports in the curve library.
+
+- Added Celsius and Fahrenheit temperature entry, and made the available NPSH input follow the head unit (meters or feet).
+
+- Updated XDA 100-70 to support 3–14 stages and a diameter-dependent 0–5% trim head allowance, replacing the fixed 5% calculation.
+
+- Added an independent kg/m³ or lb/ft³ density input and an optional second flow marker on the rated head curve. The second point is also shown on curve PDFs and does not change pump sizing.
+
+## Daily | 2026-12-02
+
+- Removed the top flow-axis titles from English and Chinese curve PDFs while keeping the alternate flow ticks and the selected-unit bottom titles.
+
+- Aligned the PDF's English Max, Min, and Rated labels near the curve starts in both languages. Kept chart estimate notes in the preview and displayed both unit systems in the PDF table, with the selected system first.
+
+- Shortened the curve PDF heading to show the pump model, stage count, and speed. Moved the legend out of the head plot and reported the trim head allowance in the performance table.
+
+- Moved the PDF legend into the upper-right header space, restoring the full plotting width for all three aligned flow scales.
+
+- Added preliminary XDA 100-70 trim selection with a 5% head allowance, in-range power and NPSHr estimates, and unchanged measured full-impeller data.
+
+- Corrected XDA 3x6x11.75A (BB3_418) from the supplied 2960 rpm drawing, with five impeller head/power traces and a shared NPSHr trace.
+
+- Organized the in-app version log by Shanghai calendar date. Only the current day is in progress; older daily records appear as released.
+
+- Published native BB3 and registered BB3 LO curves together under XDA without changing their source sizes, curve numbers, suction data, or review holds.
+
+- Matched curve axes to the selected input units in the preview and English/Chinese PDFs. Added alternate flow and head scales and kept efficiency on a separate 0–100% scale.
+
+- Added Metric and US GPM duty input units. Flow and head convert in place, while selections, batch records and reports retain their metric calculation basis.
+
+- Added PDF branding by drawing company. 大连瑞升泵业有限公司 uses the RISEN logo without a background watermark; the default 大连凯乐泵业有限公司 retains the original CFL branding.
+
+- Added a shared watermark-free PDF export switch for pump curves and GA, SEC and PID drawings. Clean curve PDFs also omit the top-left logo. Clean copies use the `_Clean` filename suffix and keep the original drawing revision.
+
+- Exact series and model searches can show a hydraulically valid curve outside its preferred flow range, with an operating-range warning. Minimum stable flow, measured curve limits and NPSH checks are still enforced. General searches retain their existing limits.
 
 - Added a pump model filter after the series selector, including batch selection and curve exports. Applied viscosity correction to selectable A and APP digitized curves, including their plotted head, efficiency, power, and estimated NPSHr.
 
 - Removed the obsolete MZA pump-end bulkhead and extended the two tray channels and sloped drip tray to the front web. The baseplate drain now exits at the front; the pump and Plan 23 + M piping stay in place.
+
+## Daily | 2026-12-01
 
 - Continued the full longitudinal MZA side-channel section to both frame ends. Both flanges now extend with the web, while the rail mounting-hole geometry and overall footprint stay fixed.
 
@@ -22,6 +66,8 @@
 
 - Added pump-unit selectors for API 682 flushing, seal support, and project cooling in the 3D viewer. Saved choices are kept separate from verified routing.
 
+## Daily | 2026-11-30
+
 - Expanded the verified bare-shaft library across ZA7, ZE8, ZE10, and ZF10. ZE8 uses f without a fan and f* with a fan; ZE10 and ZF10 use f* for all supported cooling options. Shaft-positioned variants are checked for locating-register engagement and solid interference.
 
 - Added Pumps0 casing and cover assemblies and bare-shaft exterior configurations after checking the workbook dimensions, mating geometry, and Inventor solid interference. The viewer distinguishes web-only placements from saved Inventor subassemblies.
@@ -29,6 +75,13 @@
 - Generated the remaining matched Pumps0 previews. When Inventor cannot write an iPart member, the exporter can save its calculated native solid as a separate part after verifying the row, volume, face count, and bounds. The viewer identifies these standalone copies.
 
 - Matched original Pumps0 parts by engineering pump size, bearing frame, API edition, and BOM drawing number. Added a parts register with the matching bare-shaft workbook dimensions and separate original CAD previews.
+
+## 1.2.17 | 2026-11-30 | 21
+
+- Added English and Simplified Chinese options for individual and batch pump-curve PDFs. Plot titles, axes, legends, and data-sheet labels use the chosen language and a bundled Unicode font.
+- Fixed the Android Quit button by using a native confirmation that closes the offline workbench without deleting saved projects.
+
+## Daily | 2026-11-29
 
 - Matched three saved ZA assemblies to API 7 and four ZF project assemblies to their API 10 wet-end drawings. Added a separate native-fit-checked ZE8 150-3500 casing and cover subassembly.
 
@@ -45,11 +98,6 @@
 - Added the archived ZF25-2200 API 10 bearing subassembly. The QFL, QWL, and ZFL files have identical saved geometry and are grouped as one reference.
 - Added pump-level previews from saved ZA, ZE8 jacketed, and ZE/ZF project assemblies. Project assemblies without an edition marker are labeled separately.
 - Separated ZE8 and ZE10 part views and Z8/Z10 bearing-frame views. Pump assemblies show their casing, cover, and bearing-frame identity without substituting other editions.
-
-## 1.2.17 | 2026-11-30 | 21
-
-- Added English and Simplified Chinese options for individual and batch pump-curve PDFs. Plot titles, axes, legends, and data-sheet labels use the chosen language and a bundled Unicode font.
-- Fixed the Android Quit button by using a native confirmation that closes the offline workbench without deleting saved projects.
 
 ## 1.2.16 | 2026-11-29 | 19
 

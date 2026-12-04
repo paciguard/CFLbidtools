@@ -18,6 +18,7 @@ internal sealed class OfflineRoutes
         var url = new Uri(new Uri("https://appassets.androidplatform.net"), path);
         var route = url.AbsolutePath;
         var query = HttpUtility.ParseQueryString(url.Query);
+        bool clean = bool.TryParse(query["clean"], out var cleanPdf) && cleanPdf;
         if (!save)
         {
             switch (route)
@@ -31,6 +32,8 @@ internal sealed class OfflineRoutes
                         int.TryParse(query["page"], out var page) ? Math.Clamp(page, 1, 1000) : 1);
                 case "/api/pumps/search":
                     return pumps.Value.Search(Read<PumpRequest>(body));
+                case "/api/pumps/search-review":
+                    return pumps.Value.SearchWithFlowReview(Read<PumpRequest>(body));
                 case "/api/pumps/import-datasheet":
                     return PumpDatasheet.Import(Read<PumpDatasheetUpload>(body));
                 case "/api/pumps/trim-preview":
@@ -59,11 +62,11 @@ internal sealed class OfflineRoutes
                 case "/api/submissions/file/pdf":
                 case "/api/submissions/file/dwg":
                     var file = await WithSubmission(session => session.Download(route.Split('/')[^1],
-                        int.TryParse(query["id"], out var id) ? id : null));
+                        int.TryParse(query["id"], out var id) ? id : null, clean));
                     return file ?? throw new ArgumentException("The file is not available.");
                 case "/api/submissions/pdf-batch":
                     var bundle = await WithSubmission(session =>
-                        session.DownloadPdfBatch(bool.TryParse(query["multiple"], out var multiple) && multiple));
+                        session.DownloadPdfBatch(bool.TryParse(query["multiple"], out var multiple) && multiple, clean));
                     return bundle ?? throw new ArgumentException("There are no generated drawings to export.");
             }
         }

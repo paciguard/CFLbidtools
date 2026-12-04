@@ -17,6 +17,7 @@ namespace PumpSelectionTools
         public int? Stages;
         public HydcalcClearance? Clearance;
         public string Size;
+        public bool ReviewModelFlow;
 
         public static bool MatchesSize(string requested, string size) => string.IsNullOrWhiteSpace(requested) ||
             string.Equals(requested.Trim(), size?.Trim(), StringComparison.OrdinalIgnoreCase);
@@ -27,6 +28,12 @@ namespace PumpSelectionTools
         public double MinBepRatio = 0.4, MaxBepRatio = 1.3, NpshMargin = 1.15;
         public bool WithNpshCutting = false;
     }
+    public sealed record HydcalcFlowReview(double? PreferredMin, double? PreferredMax, double? MinimumStableFlow,
+        bool MinimumEstimated, bool OutsidePreferred, bool BelowMinimum, bool MinimumNeeded)
+    {
+        public bool Allowed => !BelowMinimum && !MinimumNeeded;
+    }
+
     public sealed class HydcalcSelection
     {
         public HydcalcRecord Property { get; internal set; }
@@ -44,6 +51,7 @@ namespace PumpSelectionTools
         public HydcalcSizingOptions Options { get; internal set; }
         public PdfTrimCurves PdfReference { get; internal set; }
         public string NpshrSource { get; internal set; }
+        public HydcalcFlowReview FlowReview { get; internal set; }
         public double? FirstStageTrimRatio { get; internal set; }
         public double? FirstStageDiameterMm => SuctionCurve?.MaxDiameterMm *
             (FirstStageTrimRatio ?? HydcalcSizing.FirstStageRatio(SuctionCurve, DiameterRatio));
@@ -93,6 +101,30 @@ namespace PumpSelectionTools
 
     public static class HydcalcSizing
     {
+        public const double PreferredMinRatio = .7, PreferredMaxRatio = 1.2;
+        internal static HydcalcFlowReview ReviewFlow(double flow, double bepFlow, double? minimum, bool estimated, bool automatic)
+        {
+            if (minimum is not double value || value <= 0 || !double.IsFinite(value)) minimum = null;
+            double? lower = bepFlow > 0 && double.IsFinite(bepFlow) ? bepFlow * PreferredMinRatio : null;
+            double? upper = lower.HasValue ? bepFlow * PreferredMaxRatio : null;
+            return new(lower, upper, minimum, estimated && minimum.HasValue,
+                flow < lower - 1e-8 || flow > upper + 1e-8, flow < minimum - 1e-8, minimum == null && !automatic);
+        }
+
+        internal static double? NativeMinimumFlow(HydcalcCurve inlet, int rpm, double inletRatio, HydcalcSizingOptions options)
+        {
+            var point = inlet.Points.FirstOrDefault(p => p.Npshr > 0);
+            return point?.FlowM3h > 0 && inlet.Rpm > 0
+                ? point.FlowM3h * rpm / inlet.Rpm.Value * (options.WithNpshCutting ? inletRatio : 1.0)
+                : null;
+        }
+
+        internal static double RatedBepFlow(HydcalcCurve curve, int rpm, double ratio, double viscosity)
+        {
+            HydcalcMath.TrimFactors(curve, ratio, out var flowFactor, out _, out _, out _);
+            return Bep(curve).FlowM3h * rpm / curve.Rpm.Value * flowFactor * FlowCorrection(curve, rpm, ratio, viscosity);
+        }
+
         private static readonly ConditionalWeakTable<HydcalcCurve, HydcalcPoint> BepPoints = new();
         public static readonly Dictionary<Tuple<int, int>, int> Speeds = new Dictionary<Tuple<int, int>, int>
         {
@@ -152,7 +184,13 @@ namespace PumpSelectionTools
                     {
                         if (PdfTrimCurves.For(curve.CurveNumber) is PdfTrimCurves reference)
                         {
-                            if (limits.Contains(reference.Stages) &&
+                            if (reference.ReferenceStages.HasValue)
+                            {
+                                for (int stages = minStages; stages <= maxStages; stages++)
+                                    if (FromPdf(property, curve, reference with { Stages = stages }, duty, options, rpm) is HydcalcSelection imported)
+                                        result.Add(imported);
+                            }
+                            else if (limits.Contains(reference.Stages) &&
                                 FromPdf(property, curve, reference, duty, options, rpm) is HydcalcSelection imported)
                                 result.Add(imported);
                             continue;
@@ -170,18 +208,26 @@ namespace PumpSelectionTools
                                 double minimum = MinimumTrimRatio(curve, inlet, firstRatio);
                                 if (!TryDiameter(curve, inlet, stages, rpm, duty.Flow, duty.Head, minimum,
                                     out var trim, duty.ViscosityCst, firstRatio)) continue;
+                                var qBep = RatedBepFlow(curve, rpm, trim, duty.ViscosityCst);
+                                bool automatic = !(duty.Flow < qBep * options.MinBepRatio || duty.Flow > qBep * options.MaxBepRatio);
+                                if (!duty.ReviewModelFlow && !automatic) continue;
+                                var review = duty.ReviewModelFlow ? ReviewFlow(duty.Flow, qBep, NativeMinimumFlow(inlet ?? curve,
+                                    rpm, firstRatio ?? FirstStageRatio(inlet, trim), options), estimated: true, automatic) : null;
+                                if (review?.Allowed == false)
+                                {
+                                    // Keep the hydraulic identity for an exact-model rejection notice, not for rating.
+                                    result.Add(new HydcalcSelection { Property = property, Curve = curve, SuctionCurve = inlet, FlowReview = review });
+                                    continue;
+                                }
                                 if (!TryEvaluate(curve, inlet, stages, rpm, trim, duty.Flow, options,
                                     out var actualHead, out var efficiency, out var npshr, duty.ViscosityCst, firstRatio)) continue;
                                 if (duty.Npsha.HasValue && npshr * options.NpshMargin > duty.Npsha.Value + 1e-9) continue;
-                                HydcalcMath.TrimFactors(curve, trim, out var qFactor, out _, out _, out _);
-                                double qBep = Bep(curve).FlowM3h * rpm / curve.Rpm.Value * qFactor * FlowCorrection(curve, rpm, trim, duty.ViscosityCst);
-                                if (duty.Flow < qBep * options.MinBepRatio || duty.Flow > qBep * options.MaxBepRatio) continue;
                                 if (string.Equals(property.Field(0), "CZ", StringComparison.OrdinalIgnoreCase) &&
                                     !seenCz.Add(property.Raw + "|" + curve.Name + "|" + (inlet == null ? "" : inlet.Name) +
                                         "|" + rpm + "|" + stages)) break;
                                 result.Add(new HydcalcSelection { Property = property, Curve = curve, SuctionCurve = inlet,
                                     Stages = stages, Rpm = rpm, DiameterRatio = trim, FirstStageTrimRatio = firstRatio, Efficiency = efficiency,
-                                    Npshr = npshr, Flow = duty.Flow, Head = actualHead, Options = options, ViscosityCst = duty.ViscosityCst,
+                                    Npshr = npshr, Flow = duty.Flow, Head = actualHead, Options = options, ViscosityCst = duty.ViscosityCst, FlowReview = review,
                                     PowerKw = duty.Density * 9.81 * (duty.Flow / 3600) * actualHead / (efficiency / 100) / 1000 });
                                 break;
                             }
@@ -196,13 +242,13 @@ namespace PumpSelectionTools
             HydcalcDuty duty, HydcalcSizingOptions options, int rpm)
         {
             if ((duty.Stages is int stages && stages != reference.Stages) ||
-                (reference.MinimumFlowM3h is double minimum && duty.Flow < minimum) ||
+                (!duty.ReviewModelFlow && reference.MinimumFlowM3h is double minimum && duty.Flow < minimum) ||
                 (duty.Clearance != null && curve.Clearance != duty.Clearance))
                 return null;
             // The original catalog entry limits this digitized family to its specified operating speed.
             var viscosity = duty.ViscosityCst;
             var diameter = viscosity <= 1 ? reference.DiameterAtDuty(rpm, duty.Flow, duty.Head) :
-                PdfTrimCurves.SupportsViscosity(curve) ? reference.ViscousDiameterAtDuty(curve, rpm, duty.Flow, duty.Head, viscosity) : null;
+                reference.SupportsViscosity(curve.Family) ? reference.ViscousDiameterAtDuty(curve, rpm, duty.Flow, duty.Head, viscosity) : null;
             if (diameter is not double trim) return null;
             var rated = reference.Sample(curve, rpm, trim, duty.Flow, viscosity);
             if (rated.Head is not (> 0) || rated.Efficiency is not (> 0 and <= 100) ||
@@ -216,14 +262,15 @@ namespace PumpSelectionTools
             var bep = reference.Samples(curve, rpm, trim, duty.Flow, viscosity)
                 .Where(sample => sample.Efficiency is > 0 and <= 100 && sample.Head is > 0 && sample.WaterPower is > 0)
                 .MaxBy(sample => sample.Efficiency);
-            if (duty.Flow < bep.Flow * options.MinBepRatio || duty.Flow > bep.Flow * options.MaxBepRatio)
-                return null;
+            bool automatic = duty.Flow >= bep.Flow * options.MinBepRatio && duty.Flow <= bep.Flow * options.MaxBepRatio;
+            if (!duty.ReviewModelFlow && !automatic) return null;
+            var review = duty.ReviewModelFlow ? ReviewFlow(duty.Flow, bep.Flow, reference.MinimumFlowM3h, estimated: false, automatic) : null;
             return new HydcalcSelection
             {
                 Property = property, Curve = curve, Stages = reference.Stages, Rpm = rpm, DiameterRatio = trim / reference.MaxDiameter,
                 Efficiency = rated.Efficiency.Value, Npshr = rated.Npshr.Value, Flow = duty.Flow, Head = rated.Head.Value,
                 PowerKw = rated.WaterPower.Value * duty.Density / 1000, Options = options, ViscosityCst = duty.ViscosityCst,
-                PdfReference = reference, NpshrSource = rated.NpshrSource
+                PdfReference = reference, NpshrSource = rated.NpshrSource, FlowReview = review
             };
         }
 

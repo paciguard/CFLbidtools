@@ -1,5 +1,6 @@
 import { updateProjectFolder, requiredProjectFolder, projectOutput, saveProjectPdf, saveGeneratedPdfs } from './project-folder.js';
 import { loadBatchHandoff } from './submission-batch.js';
+import { cleanPdfEnabled } from './pdf-files.js';
 
 const actions = document.querySelector('#duty-transfer');
 const transfer = document.querySelector('#apply-duty');
@@ -26,10 +27,14 @@ window.cflSubmissionRequest = request;
 window.CflNative = {
   async postMessage(message) {
     const { id, command, data } = JSON.parse(message);
+    const clean = cleanPdfEnabled();
     try {
       if (command === 'export') {
-        const href = '/api/submissions/file/' + encodeURIComponent(data.format)
-          + (Number.isInteger(data.id) ? '?id=' + data.id : '');
+        const query = new URLSearchParams();
+        if (Number.isInteger(data.id)) query.set('id', data.id);
+        if (data.format === 'pdf') query.set('clean', clean);
+        const parameters = query.toString();
+        const href = '/api/submissions/file/' + encodeURIComponent(data.format) + (parameters ? '?' + parameters : '');
         if (window.cflOfflineSave) {
           try { await window.cflOfflineSave(href); }
           catch (error) { if (error.name !== 'AbortError') throw error; }
@@ -39,7 +44,7 @@ window.CflNative = {
         if (data.format === 'pdf') {
           const directory = await requiredProjectFolder();
           if (directory) {
-            const name = await saveProjectPdf(directory, projectOutput(data.id)).catch(error => {
+            const name = await saveProjectPdf(directory, projectOutput(data.id), clean).catch(error => {
               throw new Error('未能保存 PDF 到工作目录。请检查目录权限和可用空间。' +
                 (error.name === 'Error' ? ' ' + error.message : ''));
             });
@@ -62,7 +67,7 @@ window.CflNative = {
           await updateProjectFolder(result, ['new-from-pump', 'new-from-batch'].includes(command) ? data : undefined);
           showPendingReviews(result);
         }
-        if (directory) result.folderExport = await saveGeneratedPdfs(directory, result.files);
+        if (directory) result.folderExport = await saveGeneratedPdfs(directory, result.files, clean);
         window.cflReply({ id, data: result });
       }
     } catch (error) { window.cflReply({ id, error: error.message, issues: error.issues }); }

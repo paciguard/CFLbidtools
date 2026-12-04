@@ -38,11 +38,11 @@ public sealed class SubmissionWorkbench
         });
     }
 
-    public Task<IResult> Download(string format, int? id, HttpContext context) =>
-        Run(context, session => DownloadResult(session.Download(format, id)));
+    public Task<IResult> Download(string format, int? id, bool? clean, HttpContext context) =>
+        Run(context, session => DownloadResult(session.Download(format, id, clean == true)));
 
-    public Task<IResult> DownloadPdfBatch(bool? multiple, HttpContext context) =>
-        Run(context, session => DownloadResult(session.DownloadPdfBatch(multiple == true, context.RequestAborted)));
+    public Task<IResult> DownloadPdfBatch(bool? multiple, bool? clean, HttpContext context) =>
+        Run(context, session => DownloadResult(session.DownloadPdfBatch(multiple == true, clean == true, context.RequestAborted)));
 
     private static IResult DownloadResult(WorkbenchDownload? file) =>
         file == null ? Results.NotFound() : Results.File(file.Content, file.Mime, file.Name);

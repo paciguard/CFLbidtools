@@ -1,4 +1,9 @@
 export const supportsProjectFolders = !window.cflOfflineSave && typeof window.showDirectoryPicker === 'function';
+
+const cleanPreference = 'cfl.pdfClean';
+export const cleanPdfEnabled = () => sessionStorage.getItem(cleanPreference) === 'true';
+export const setCleanPdfEnabled = clean => sessionStorage.setItem(cleanPreference, String(clean));
+export const pdfVariant = (stem, clean) => clean ? stem + '_Clean' : stem;
 const mode = { mode: 'readwrite' };
 
 export const chooseDirectory = () => window.showDirectoryPicker({ ...mode, id: 'cfl-project-folder' });

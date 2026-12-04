@@ -137,7 +137,7 @@ try {
   await desktop.locator('#results').getByRole('button', {name: 'XE 50-200', exact: true}).first().click();
   await desktop.locator('#plots .screen-plot').last().waitFor({ timeout: 30000 });
   for (const [name, value] of Object.entries({
-    company: 'CFL Test Company', drawingModel: 'CFL100-300', project: 'Web test',
+    drawingModel: 'CFL100-300', project: 'Web test',
     tag: 'Test-01', service: 'Test service', quantity: '1', material: 'S-5'
   })) await desktop.locator('#submission-details-form [name=' + name + ']').fill(value);
   const singleCurve = 'Curve_Test-01_Test service_XE50-200_2950RPM_V0.pdf';
@@ -295,7 +295,7 @@ try {
     assert.ok(scene.ok(), await scene.text());
     const { items } = await scene.json();
     assert.ok(items.some(item => item.text?.trim() === 'CFL100-300'), file.kind + ' drawing model');
-    assert.ok(items.some(item => item.text?.trim() === 'CFL Test Company'), file.kind + ' company name');
+    assert.ok(items.some(item => item.text?.trim() === '大连凯乐泵业有限公司'), file.kind + ' company name');
     if (file.kind === 'GA') {
       for (const expected of ['YBX5', 'Test Motor'])
         assert.ok(items.some(item => item.text?.trim() === expected), 'GA ' + expected);

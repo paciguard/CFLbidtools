@@ -1,13 +1,25 @@
 import { fillReport } from './pump-report.js';
-import { supportsProjectFolders, chooseDirectory, storedFolder, checkDirectory, savePdf } from './pdf-files.js';
-import { mountBatch, samePump, dutyKey } from './pump-batch.js';
+import { supportsProjectFolders, chooseDirectory, storedFolder, checkDirectory, savePdf,
+  cleanPdfEnabled, setCleanPdfEnabled, pdfVariant } from './pdf-files.js';
+import { mountBatch, samePump, dutyKey, hydraulicDutyKey, flowWarning } from './pump-batch.js';
 import { pumpModelCatalog, matchingModel } from './pump-model-link.js';
+import { mountDutyUnits } from './duty-units.js';
 
 const $ = (selector) => document.querySelector(selector);
+const cleanPdfButton = $('#clean-pdf');
+cleanPdfButton.setAttribute('aria-pressed', cleanPdfEnabled());
+cleanPdfButton.onclick = () => {
+  const clean = !cleanPdfEnabled();
+  setCleanPdfEnabled(clean);
+  cleanPdfButton.setAttribute('aria-pressed', clean);
+};
 const number = (value, digits = 2) => value == null ? '—' : value.toLocaleString('en-US', { maximumFractionDigits: digits });
+const hpPerKw = 1.34102209;
 const form = $('#duty-form');
 const fields = form.elements;
+const dutyUnits = mountDutyUnits(form);
 const selectionStatus = $('#selection-status');
+const secondaryPointStatus = $('#secondary-point-status');
 const projectForm = $('#submission-details-form');
 const draftKey = sessionStorage.getItem('cfl.exportDraft') ??
   'draft:' + [...crypto.getRandomValues(new Uint32Array(4))].join('-');
@@ -17,6 +29,9 @@ let directoryVersion = 0;
 let exporting = false;
 const folderStatus = $('#selection-folder-status');
 const exportStatus = $('#curve-export-status');
+const preferredRegionControl = $('#show-preferred-region');
+const preferredRegionKey = 'cfl.showPreferredRegion';
+preferredRegionControl.checked = localStorage.getItem(preferredRegionKey) !== 'false';
 const pdfLanguageControls = [...document.querySelectorAll('.curve-pdf-language')];
 let pdfLanguage = localStorage.getItem('cfl.curvePdfLanguage') === 'zh' ? 'zh' : 'en';
 for (const control of pdfLanguageControls) {
@@ -29,8 +44,14 @@ for (const control of pdfLanguageControls) {
 }
 try {
   const projectFields = JSON.parse(sessionStorage.getItem('cfl.projectFields') || '{}');
-  for (const [name, value] of Object.entries(projectFields))
-    if (projectForm.elements.namedItem(name)) projectForm.elements.namedItem(name).value = value;
+  for (const [name, value] of Object.entries(projectFields)) {
+    const field = projectForm.elements.namedItem(name);
+    if (!field) continue;
+    if (name === 'company') {
+      const risen = ['大连瑞升泵业有限公司', '大连瑞升泵业', '大连瑞升', '瑞升'].includes(String(value).trim());
+      field.selectedIndex = risen ? 1 : 0;
+    } else field.value = value;
+  }
 } catch {}
 projectForm.oninput = () => sessionStorage.setItem('cfl.projectFields', JSON.stringify(Object.fromEntries(new FormData(projectForm))));
 const itemCount = () => Math.max(Number(projectForm.elements.plannedItems.value) || 1,
@@ -240,6 +261,7 @@ function clearDetails() {
   $('#selection-original').textContent = '';
   $('#selection-original').hidden = true;
   setSelectionStatus('');
+  showSecondaryPoint();
   $('#metrics').hidden = true;
   ratingForm.hidden = true;
   $('#rating-status').textContent = '';
@@ -292,8 +314,17 @@ for (const field of [fields.family, fields.apiType]) {
 for (const field of [fields.size, fields.xSubtype, fields.stages, fields.clearance, fields.firstStageSuction])
   field?.addEventListener('change', invalidateSelection);
 
-const readDuty = () => Object.fromEntries([...new FormData(form)].filter(([, value]) => value !== '')
+function readDuty() {
+  const values = new FormData(form);
+  for (const [name, value] of Object.entries(dutyUnits.read())) values.set(name, value ?? '');
+  return Object.fromEntries([...values].filter(([, value]) => value !== '')
     .map(([key, value]) => [key, ['family', 'size', 'apiType', 'xSubtype', 'clearance', 'firstStageSuction'].includes(key) ? value : Number(value)]));
+}
+function withSecondaryFlow(duty) {
+  const input = readDuty();
+  return fields.secondaryFlow.validity.valid && hydraulicDutyKey(input) === hydraulicDutyKey(duty)
+    ? { ...duty, secondaryFlow: input.secondaryFlow } : duty;
+}
 const viscous = duty => duty.viscosityCp != null && duty.viscosityCp * 1000 / duty.density > 1;
 
 form.addEventListener('submit', async (event) => {
@@ -309,18 +340,18 @@ form.addEventListener('submit', async (event) => {
   $('#empty').hidden = true;
   $('#count').textContent = '正在选型…';
   try {
-    const results = await api('/api/pumps/search', duty);
+    const { results, rejection } = await api('/api/pumps/search-review', duty);
     if (version !== searchVersion) return;
     previousDuty = duty;
     $('#count').textContent = results.length + ' 个结果';
     $('#empty').hidden = results.length > 0;
     const restrictions = [duty.size && '型号 ' + duty.size, duty.stages != null && duty.stages + ' 级', duty.clearance,
       duty.firstStageSuction === 'Double' && '首级双吸'].filter(Boolean).join(' / ');
-    $('#empty').textContent = restrictions
+    $('#empty').textContent = flowWarning(rejection, duty.flow) || (restrictions
       ? '当前工况在指定条件（' + restrictions + '）下无匹配泵型。'
       : viscous(duty)
       ? '在适用的黏度修正范围内未找到匹配泵型。请核对工况或向制造商确认。'
-      : '当前工况无匹配泵型。';
+      : '当前工况无匹配泵型。');
     for (const pump of results) {
       const row = document.createElement('tr');
       row.setAttribute('aria-selected', 'false');
@@ -329,6 +360,12 @@ form.addEventListener('submit', async (event) => {
       const button = text('button', name);
       button.type = 'button';
       first.append(button);
+      if (pump.flowReview?.outsidePreferred) {
+        const warning = text('small', '超出首选范围');
+        warning.className = 'flow-range-warning';
+        warning.title = flowWarning(pump.flowReview, duty.flow);
+        first.append(warning);
+      }
       row.append(first, ...[pump.stages, number(pump.rpm, 0), number(pump.diameter), number(pump.efficiency),
         number(pump.npshr), number(pump.power)].map(value => text('td', value)));
       row.addEventListener('click', () => showPump(pump, row, duty));
@@ -392,8 +429,23 @@ function setSelectionStatus(note) {
   selectionStatus.hidden = !note;
 }
 
+function showSecondaryPoint(flow, head) {
+  secondaryPointStatus.hidden = flow == null;
+  secondaryPointStatus.textContent = flow == null ? '' : '第二工况点：' + dutyUnits.format('flow', flow) +
+    (head == null ? ' 超出额定曲线范围，未标记。' : ' · 扬程 ' + dutyUnits.format('head', head));
+}
+
+function powerRating(pump) {
+  const us = dutyUnits.system === 'us';
+  const factor = us ? hpPerKw : 1;
+  return number(pump.power * factor) + ' / ' +
+    number(pump.motorKw == null ? null : pump.motorKw * factor) + (us ? ' hp' : ' kW');
+}
+
 function renderRating(pump, duty) {
   setSelectionStatus([
+    flowWarning(pump.flowReview, duty.flow),
+    pump.trimHeadAllowancePercent != null && '切割扬程下调估算 ' + number(pump.trimHeadAllowancePercent) + '%',
     pump.trimPerformanceEstimated ? '切割叶轮性能为初选估算，需向厂家核实' :
       pump.sharedHydraulicApiType ? '共用水力曲线，需向厂家核实' :
       pump.sourceRpm ? '请核实叶轮切割直径及 NPSHr' : '',
@@ -419,15 +471,16 @@ function renderRating(pump, duty) {
     ['额定流量', number(duty.flow) + ' m³/h'], ['扬程（要求 / 实际）', number(duty.head) + ' / ' + number(pump.head) + ' m'],
     [pump.firstStageCurve ? '后级叶轮（最小 / 额定 / 最大）' : '最小 / 额定 / 最大叶轮',
       [pump.minDiameter, pump.diameter, pump.maxDiameter].map(x => number(x)).join(' / ') + ' mm'],
-    ['轴功率 / 推荐电机', number(pump.power) + ' / ' + number(pump.motorKw) + ' kW'],
+    ['轴功率 / 推荐电机', powerRating(pump), 'rated-power'],
     ratingField('efficiency', '效率 (%)'),
     ratingField('npshr', !pump.ratingOverride?.npshr && (pump.sourceRpm || viscous(duty)) ? 'NPSHr（估算, m）' :
       pump.firstStageCurve ? 'NPSHr（第一级, m）' : 'NPSHr (m)'),
     [['BB4', 'BB5'].includes(pump.apiType) ? '首级吸入型式' : '吸入型式', pump.suction || '—'],
     ['布置方式', pump.orientation || '—']
-  ].map(([label, value]) => {
+  ].map(([label, value, id]) => {
     const field = document.createElement('div');
     const definition = document.createElement('dd');
+    if (id) definition.id = id;
     definition.append(value);
     field.append(text('dt', label), definition);
     return field;
@@ -438,30 +491,53 @@ function renderRating(pump, duty) {
   ratingForm.hidden = false;
 }
 
+function ratingDraftDirty() {
+  return !!selected && [...ratingForm.elements].some(input => input.matches('input') &&
+    (input.validity.badInput || (input.value === '' ? null : input.valueAsNumber) !== (selected.ratingOverride?.[input.name] ?? null)));
+}
+
+function curveOutputBlocked() {
+  return ratingLoading || !printData || ratingDraftDirty();
+}
+
 function syncRatingControls() {
   const locked = !selected || ratingLoading || dutyKey(readDuty()) !== dutyKey(previousDuty);
+  const dirty = ratingDraftDirty();
   for (const input of ratingForm.elements) if (input.matches('input')) input.disabled = locked;
   $('#apply-rating').disabled = locked;
-  $('#reset-rating').disabled = locked || !selected.ratingOverride;
-  $('#print').disabled = ratingLoading || !printData;
-  $('#export-curve').disabled = ratingLoading || exporting || !printData;
-  $('#open-submission').disabled = ratingLoading;
+  $('#reset-rating').disabled = locked || (!dirty && !selected.ratingOverride);
+  $('#print').disabled = curveOutputBlocked();
+  $('#export-curve').disabled = exporting || curveOutputBlocked();
+  $('#open-submission').disabled = ratingLoading || dirty;
   batch.refreshConfirmation();
 }
 
-async function loadRating(duty, ratingOverride, editing = false) {
+async function loadRating(duty, ratingOverride, editing = false, displayOnly = false) {
   const version = ++curveVersion;
   ratingLoading = true;
   if (editing) $('#rating-status').textContent = '正在更新…';
   syncRatingControls();
   try {
     const width = Math.max(410, Math.round($('#plots').clientWidth));
-    const result = await api('/api/pumps/curves', { duty, index: catalogRating.index, width, ratingOverride });
-    if (version !== curveVersion) return;
+    let units, showPreferredRegion, result;
+    do {
+      units = dutyUnits.system;
+      showPreferredRegion = preferredRegionControl.checked;
+      duty = withSecondaryFlow(duty);
+      result = await api('/api/pumps/curves', { duty, index: catalogRating.index, width, ratingOverride, units, showPreferredRegion });
+      if (version !== curveVersion) return;
+    } while (units !== dutyUnits.system || showPreferredRegion !== preferredRegionControl.checked ||
+      duty.secondaryFlow !== withSecondaryFlow(duty).secondaryFlow);
+    previousDuty = duty;
     selected = result.pump;
     printData = { pump: result.pump, duty, report: result.report };
-    renderRating(selected, duty);
-    $('#rating-status').textContent = selected.ratingOverride ? '已应用手动修正' : editing ? '已恢复计算值' : '';
+    showSecondaryPoint(duty.secondaryFlow, result.report.secondaryHead);
+    if (displayOnly) {
+      $('#rated-power').textContent = powerRating(selected);
+    } else {
+      renderRating(selected, duty);
+      $('#rating-status').textContent = selected.ratingOverride ? '已应用手动修正' : editing ? '已恢复计算值' : '';
+    }
     const labels = ['流量 – 扬程与效率', '流量 – NPSHr', '流量 – 轴功率'];
     $('#plots').replaceChildren(...result.plots.map((svg, index) => {
       const figure = document.createElement('figure');
@@ -487,6 +563,13 @@ async function loadRating(duty, ratingOverride, editing = false) {
     }
   }
 }
+
+$('#metrics').addEventListener('input', () => {
+  $('#rating-status').textContent = ratingDraftDirty() ? '修正未应用，请先应用修正。' :
+    selected?.ratingOverride ? '已应用手动修正' : '';
+  if (!exporting) showExportStatus();
+  syncRatingControls();
+});
 
 ratingForm.onsubmit = event => {
   event.preventDefault();
@@ -528,9 +611,16 @@ function downloadBlob({ name, blob }) {
   setTimeout(() => URL.revokeObjectURL(link.href), 30000);
 }
 
+function curvePdfOptions() {
+  return { language: pdfLanguage, clean: cleanPdfEnabled(), units: dutyUnits.system,
+    showPreferredRegion: preferredRegionControl.checked };
+}
+
 async function exportCurves(items, count) {
   if (exporting) throw new Error('另一个导出正在进行。');
-  items = items.map(item => ({ ...item, language: pdfLanguage }));
+  const options = curvePdfOptions();
+  const { clean } = options;
+  items = items.map(item => ({ ...item, ...options }));
   exporting = true;
   $('#export-curve').disabled = true;
   $('#selection-folder').disabled = true;
@@ -553,7 +643,7 @@ async function exportCurves(items, count) {
     const downloadMessage = amount => (folderFailed ? '无法写入项目目录，' : '') +
       '已将 ' + amount + ' 项曲线发送到浏览器下载。';
     if (!directory && items.length > 1) {
-      downloadBlob(await downloadExport(await exportRequest('/api/pumps/export-batch', items), 'Curves_V0.zip'));
+      downloadBlob(await downloadExport(await exportRequest('/api/pumps/export-batch', items), pdfVariant('Curves_V0', clean) + '.zip'));
       return downloadMessage(items.length);
     }
     let saved = 0;
@@ -561,7 +651,7 @@ async function exportCurves(items, count) {
     const failed = [];
     for (const item of items) {
       try {
-        const file = await downloadExport(await exportRequest('/api/pumps/export-pdf', item), 'Curve.pdf');
+        const file = await downloadExport(await exportRequest('/api/pumps/export-pdf', item), pdfVariant('Curve', clean) + '.pdf');
         if (directory) {
           try {
             const name = await savePdf(directory, file.name.replace(/\.pdf$/i, ''), file.blob,
@@ -585,7 +675,7 @@ async function exportCurves(items, count) {
     return status;
   } finally {
     exporting = false;
-    $('#export-curve').disabled = ratingLoading || !printData;
+    $('#export-curve').disabled = curveOutputBlocked();
     $('#selection-folder').disabled = false;
   }
 }
@@ -597,7 +687,7 @@ function showExportStatus(message = '', isError = false) {
 }
 
 function currentCurveExport() {
-  if (!printData || ratingLoading || exporting) return null;
+  if (exporting || curveOutputBlocked()) return null;
   if (!projectForm.checkValidity()) {
     showExportStatus('请先核对项目基本信息。', true);
     $('#submission-details').open = true;
@@ -617,7 +707,8 @@ $('#print').onclick = async () => {
   preview.opener = null;
   showExportStatus('正在生成打印用 PDF…');
   try {
-    const { blob } = await downloadExport(await exportRequest('/api/pumps/export-pdf', { ...item, language: pdfLanguage }), 'Curve.pdf');
+    const { blob } = await downloadExport(await exportRequest('/api/pumps/export-pdf',
+      { ...item, ...curvePdfOptions() }), 'Curve.pdf');
     const url = URL.createObjectURL(blob);
     preview.location.replace(url);
     setTimeout(() => URL.revokeObjectURL(url), 5 * 60 * 1000);
@@ -662,19 +753,22 @@ function withProjectDetails(item) {
 
 const batch = mountBatch({
   supportsFirstStageSuction,
+  hasRatingDraft: () => !!selected && (ratingLoading || ratingDraftDirty()),
   readItem() {
     if (!form.reportValidity()) return null;
     if (!projectForm.checkValidity()) { $('#submission-details').open = true; projectForm.reportValidity(); return null; }
     return { duty: readDuty(), details: projectDetails() };
   },
-  readSelection: () => !ratingLoading && selected && dutyKey(readDuty()) === dutyKey(previousDuty) ?
+  readSelection: () => !ratingLoading && selected && !ratingDraftDirty() && dutyKey(readDuty()) === dutyKey(previousDuty) ?
     { pump: selected, duty: previousDuty } : null,
   openItem(item) {
     const optional = ['tag', 'service', 'quantity', 'liquid', 'material', 'drawingModel'];
     for (const name of optional) projectForm.elements[name].value = item.details[name] ?? '';
     if (!projectForm.elements.client.value && item.details.client) projectForm.elements.client.value = item.details.client;
     projectForm.oninput();
-    for (const input of fields) if (input.name) input.value = item.duty[input.name] ?? '';
+    for (const input of fields)
+      if (input.name) input.value = item.duty[input.name] ?? '';
+    dutyUnits.write(item.duty);
     syncDutyOptions(item.duty.size ?? '');
     invalidateSelection();
     if (!batch.needsReview()) form.requestSubmit();
@@ -690,7 +784,7 @@ const batch = mountBatch({
     });
     return api('/api/pumps/import-datasheet', { content });
   },
-  search: duty => api('/api/pumps/search', duty),
+  search: duty => api('/api/pumps/search-review', duty),
   isConnectionError: error => error instanceof PumpConnectionError,
   exportItems: items => exportCurves(items.map(item => ({ duty: item.duty, index: item.pump.index,
     details: withProjectDetails(item), ratingOverride: item.pump.ratingOverride })), itemCount()),
@@ -704,6 +798,20 @@ const batch = mountBatch({
   }
 });
 form.addEventListener('input', syncRatingControls);
+fields.secondaryFlow.addEventListener('change', () => {
+  if (printData && !ratingLoading && printData.duty.secondaryFlow !== withSecondaryFlow(printData.duty).secondaryFlow)
+    loadRating(printData.duty, printData.pump.ratingOverride, false, true);
+});
+$('#duty-units').addEventListener('change', () => {
+  if (printData && !ratingLoading)
+    loadRating(printData.duty, printData.pump.ratingOverride, false, true);
+  else syncRatingControls();
+});
+preferredRegionControl.onchange = () => {
+  localStorage.setItem(preferredRegionKey, String(preferredRegionControl.checked));
+  if (printData && !ratingLoading)
+    loadRating(printData.duty, printData.pump.ratingOverride, false, true);
+};
 
 async function loadCatalog() {
   const version = ++catalogVersion;

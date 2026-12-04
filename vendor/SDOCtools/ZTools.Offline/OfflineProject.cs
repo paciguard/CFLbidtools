@@ -45,6 +45,7 @@ public sealed partial class OfflineProject
         ProjectWorkbook.Create(path, book =>
         {
             var input = book.GetSheet("input");
+            RequireEditable(input.GetRow(9), 10).SetCellValue(ReportBranding.CompanyName(pumps.FirstOrDefault()?.Details?.Company));
             for (int index = 0; index < pumps.Length; index++)
             {
                 var item = pumps[index];
@@ -167,6 +168,11 @@ public sealed partial class OfflineProject
                 Field("input", "F11", "项目名称");
                 Field("input", "F12", "客户订单号");
                 Field("input", "K10", "图纸公司名称");
+                fields[^1] = fields[^1] with
+                {
+                    Value = ReportBranding.CompanyName(fields[^1].Value),
+                    Choices = new[] { ReportBranding.CflCompany, ReportBranding.RisenCompany }, StrictChoices = true
+                };
                 Field("input", "I53", "法兰标准");
                 fields[^1] = fields[^1] with
                 {
@@ -314,7 +320,9 @@ public sealed partial class OfflineProject
                     targetRange.Value2 = MotorValue(allowed[c.Sheet+"!"+c.Address], c.Value);
                     continue;
                 }
-                if (group == "configuration" && target.Col == 4)
+                if (c.Sheet == "input" && c.Address == "K10")
+                    targetRange.Value2 = ReportBranding.CompanyName(c.Value);
+                else if (group == "configuration" && target.Col == 4)
                 {
                     var edition = ApiEdition.Number(c.Value);
                     if (edition == 0 && !string.IsNullOrWhiteSpace(c.Value))
@@ -369,4 +377,11 @@ public sealed partial class OfflineProject
         if(id<0||id>=files.Length)throw new ArgumentOutOfRangeException(nameof(id));return Path.ChangeExtension(files[id],format);
     }
     public string Scene(int id)=>System.IO.File.ReadAllText(File(id,"scene.json"));
+    public void WriteCleanPdf(int id, Stream destination)
+    {
+        using var source = System.IO.File.OpenRead(File(id, "scene.json"));
+        var scene = JsonSerializer.Deserialize<PlotScene>(source, DrawingOutput.JsonOptions)
+            ?? throw new InvalidOperationException("无法读取图纸，请重新生成后再导出。");
+        DrawingOutput.Pdf(destination, scene, clean: true);
+    }
 }

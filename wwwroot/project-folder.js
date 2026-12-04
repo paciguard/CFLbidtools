@@ -1,4 +1,5 @@
-import { supportsProjectFolders as supported, chooseDirectory, checkDirectory, storedFolder, savePdf } from './pdf-files.js';
+import { supportsProjectFolders as supported, chooseDirectory, checkDirectory, storedFolder, savePdf,
+  cleanPdfEnabled, pdfVariant } from './pdf-files.js';
 
 const button = document.querySelector('#choose-project-folder');
 const status = document.querySelector('#project-folder-status');
@@ -88,7 +89,8 @@ button.onclick = async () => {
 };
 zipButton.onclick = async () => {
   if (!files.length || busy) return;
-  const href = '/api/submissions/pdf-batch?multiple=' + (Math.max(actualItems, plannedItems) > 1);
+  const clean = cleanPdfEnabled();
+  const href = '/api/submissions/pdf-batch?multiple=' + (Math.max(actualItems, plannedItems) > 1) + '&clean=' + clean;
   if (window.cflOfflineSave) {
     zipButton.disabled = true;
     try { await window.cflOfflineSave(href); }
@@ -98,7 +100,7 @@ zipButton.onclick = async () => {
   }
   const download = document.createElement('a');
   download.href = href;
-  download.download = 'Drawings_V0.zip';
+  download.download = pdfVariant('Drawings_V0', clean) + '.zip';
   document.body.append(download);
   download.click();
   download.remove();
@@ -130,20 +132,20 @@ export function projectOutput(id) {
   return files.find(file => file.id === id);
 }
 
-export async function saveProjectPdf(directory, file) {
+export async function saveProjectPdf(directory, file, clean) {
   if (!file) throw new Error('未找到此图纸。请重新生成后再导出。');
-  const response = await fetch('/api/submissions/file/pdf?id=' + file.id);
+  const response = await fetch('/api/submissions/file/pdf?id=' + file.id + '&clean=' + clean);
   if (!response.ok || !response.headers.get('Content-Type')?.startsWith('application/pdf'))
     throw new Error('无法读取生成的 PDF。');
   const kind = Math.max(actualItems, plannedItems) > 1 && ['GA', 'SEC', 'PID'].includes(file.kind) ? file.kind : undefined;
-  return savePdf(directory, file.name, await response.blob(), kind);
+  return savePdf(directory, pdfVariant(file.name, clean), await response.blob(), kind);
 }
 
-export async function saveGeneratedPdfs(directory, drawings) {
+export async function saveGeneratedPdfs(directory, drawings, clean) {
   const failed = [];
   for (const file of drawings) {
-    try { await saveProjectPdf(directory, file); }
-    catch { failed.push(file.name + '.pdf'); }
+    try { await saveProjectPdf(directory, file, clean); }
+    catch { failed.push(pdfVariant(file.name, clean) + '.pdf'); }
   }
   return { folder: directory.name, saved: drawings.length - failed.length, failed };
 }

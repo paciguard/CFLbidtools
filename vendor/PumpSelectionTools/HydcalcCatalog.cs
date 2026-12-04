@@ -56,13 +56,6 @@ namespace PumpSelectionTools
             return eyes == 1 ? "Single" : eyes == 2 ? "Double" : "-";
         }
 
-        public static string DisplaySeries(string family, string series, HydcalcCurve firstStage = null)
-        {
-            if (family is "MSD-D" or "MSD-DD" or "MSDD") return "MSD2";
-            if (family == "MSD") return firstStage?.IsDoubleSuction == true ? "MSD2" : "MSD";
-            return series;
-        }
-
         public static string GetApiTypeLabel(string family)
         {
             string[] types;

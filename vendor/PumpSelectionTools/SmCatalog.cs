@@ -60,7 +60,7 @@ namespace PumpSelectionTools
             foreach (var source in Sources.Value)
             {
                 var rpm = source.Reference.Rpm;
-                if (duty.Flow > source.MaxFlow || duty.Head > source.MaxHead ||
+                if (!HydcalcDuty.MatchesSize(duty.Size, source.Curve.Size) || duty.Flow > source.MaxFlow || duty.Head > source.MaxHead ||
                     (duty.FixedRpm is int fixedRpm && fixedRpm != rpm) || !HydcalcSizing.MatchesPublishedSpeed(duty, rpm))
                     continue;
                 var match = HydcalcSizing.FromPdf(source.Property, source.Curve, source.Reference, duty, new HydcalcSizingOptions(), rpm);

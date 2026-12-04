@@ -93,6 +93,8 @@ app.MapGet("/api/pumps/catalog", (PumpWorkbench pumps, string? family, string? q
     pumps.Catalog(family, query, Math.Clamp(page ?? 1, 1, 1000)));
 app.MapPost("/api/pumps/search", (PumpWorkbench pumps, PumpRequest request) =>
     Execute(() => Results.Json(pumps.Search(request))));
+app.MapPost("/api/pumps/search-review", (PumpWorkbench pumps, PumpRequest request) =>
+    Execute(() => Results.Json(pumps.SearchWithFlowReview(request))));
 app.MapPost("/api/pumps/import-datasheet", (PumpDatasheetUpload request) =>
     Execute(() => Results.Json(PumpDatasheet.Import(request))));
 app.MapPost("/api/pumps/trim-preview", (PumpWorkbench pumps, PumpRequest request) =>
@@ -109,10 +111,10 @@ app.MapPost("/api/pumps/export-batch", (CurvePdfRequest[] requests, HttpContext 
 app.MapPost("/api/submissions/command/{command}", async (string command, JsonElement payload, HttpContext context, SubmissionWorkbench submissions) =>
     await submissions.Dispatch(command, payload, context));
 app.MapPost("/api/submissions/import", (HttpContext context, SubmissionWorkbench submissions) => submissions.Import(context));
-app.MapGet("/api/submissions/file/{format}", (string format, int? id, HttpContext context, SubmissionWorkbench submissions) =>
-    submissions.Download(format, id, context));
-app.MapGet("/api/submissions/pdf-batch", (bool? multiple, HttpContext context, SubmissionWorkbench submissions) =>
-    submissions.DownloadPdfBatch(multiple, context));
+app.MapGet("/api/submissions/file/{format}", (string format, int? id, bool? clean, HttpContext context, SubmissionWorkbench submissions) =>
+    submissions.Download(format, id, clean, context));
+app.MapGet("/api/submissions/pdf-batch", (bool? multiple, bool? clean, HttpContext context, SubmissionWorkbench submissions) =>
+    submissions.DownloadPdfBatch(multiple, clean, context));
 
 if (openBrowser) app.Lifetime.ApplicationStarted.Register(LaunchBrowser);
 app.Run();

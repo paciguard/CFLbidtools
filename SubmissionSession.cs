@@ -55,7 +55,7 @@ internal sealed class SubmissionSession(string folder, PumpWorkbench pumps)
 
     public object Import(Stream input) => bridge.Project.Import(input);
 
-    public WorkbenchDownload? Download(string format, int? id)
+    public WorkbenchDownload? Download(string format, int? id, bool clean = false)
     {
         var project = bridge.Project;
         var path = format switch
@@ -71,10 +71,20 @@ internal sealed class SubmissionSession(string folder, PumpWorkbench pumps)
             "xlsx" => "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
             _ => "application/acad"
         };
-        return new(Path.GetFileName(path), mime, File.OpenRead(path));
+        if (format != "pdf" || !clean) return new(Path.GetFileName(path), mime, File.OpenRead(path));
+
+        var output = new MemoryStream();
+        try
+        {
+            project.WriteCleanPdf(id!.Value, output);
+            output.Position = 0;
+            string name = ReportFileName.PdfVariant(Path.GetFileNameWithoutExtension(path), clean) + ".pdf";
+            return new(name, mime, output);
+        }
+        catch { output.Dispose(); throw; }
     }
 
-    public WorkbenchDownload? DownloadPdfBatch(bool multiple, CancellationToken cancellation = default)
+    public WorkbenchDownload? DownloadPdfBatch(bool multiple, bool clean, CancellationToken cancellation = default)
     {
         var project = bridge.Project;
         var files = project.Files();
@@ -87,15 +97,15 @@ internal sealed class SubmissionSession(string folder, PumpWorkbench pumps)
             foreach (var file in files)
             {
                 cancellation.ThrowIfCancellationRequested();
-                var path = project.File(file.Id, "pdf");
-                string name = (split ? file.Kind + "/" : "") + Path.GetFileName(path);
-                using var input = File.OpenRead(path);
+                using var input = Download("pdf", file.Id, clean)
+                    ?? throw new FileNotFoundException("未找到 PDF，请重新生成图纸。");
+                string name = (split ? file.Kind + "/" : "") + input.Name;
                 using var entry = zip.CreateEntry(name, CompressionLevel.NoCompression).Open();
-                input.CopyTo(entry);
+                input.Content.CopyTo(entry);
             }
         }
         catch { package.Dispose(); throw; }
         package.Position = 0;
-        return new("Drawings_V0.zip", "application/zip", package);
+        return new(ReportFileName.PdfVariant("Drawings_V0", clean) + ".zip", "application/zip", package);
     }
 }

@@ -3,6 +3,17 @@ const status = document.querySelector('#version-log-status');
 const content = document.querySelector('#version-log-content');
 let loading = false;
 let drag;
+let notesSource;
+let notesDate;
+let dateTimer;
+const historyDate = new Intl.DateTimeFormat('en', { timeZone: 'Asia/Shanghai',
+  year: 'numeric', month: '2-digit', day: '2-digit' });
+const isoDate = /^\d{4}-\d{2}-\d{2}$/;
+
+function todayInShanghai() {
+  const date = Object.fromEntries(historyDate.formatToParts(new Date()).map(({ type, value }) => [type, value]));
+  return date.year + '-' + date.month + '-' + date.day;
+}
 
 function positionDialog(rect, edge = '', dx = 0, dy = 0) {
   const margin = 8;
@@ -59,7 +70,10 @@ for (const event of ['pointerup', 'pointercancel', 'lostpointercapture']) {
     if (drag?.id === pointer.pointerId) stopDrag();
   });
 }
-dialog.addEventListener('close', stopDrag);
+dialog.addEventListener('close', () => {
+  stopDrag();
+  clearInterval(dateTimer);
+});
 window.addEventListener('resize', fitDialog);
 
 function append(parent, tag, text = '') {
@@ -77,30 +91,60 @@ function addRow(table, label, date) {
   heading.scope = 'row';
   const cell = append(row, 'td');
   cell.setAttribute('role', 'cell');
-  if (/^\d{4}-\d{2}-\d{2}$/.test(date)) append(cell, 'time', date).dateTime = date;
+  if (isoDate.test(date)) append(cell, 'time', date).dateTime = date;
   else cell.textContent = date || '—';
   const details = append(row, 'td');
   details.setAttribute('role', 'cell');
   return [heading, details];
 }
 
-function renderNotes(notes) {
+function renderNotes(notes, today) {
   const table = document.querySelector('#version-notes');
   table.replaceChildren();
-  let list;
+  const daily = new Map();
+  const history = [];
+  let entry;
   for (const raw of notes.split('\n')) {
     const line = raw.trim();
     if (line.startsWith('## ')) {
-      const [title, date, build, revision] = line.slice(3).split('|').map(part => part.trim());
-      const label = title === 'Unreleased' ? '未发布' : /^\d/.test(title) ? 'v' + title : title;
-      const [heading, details] = addRow(table, label, date?.replace(/^Updated /, ''));
-      if (build) append(heading, 'small', '构建 ' + build);
-      if (revision) append(heading, 'code', revision);
-      list = append(details, 'ul');
-    } else if (line.startsWith('- ') && list) {
-      append(list, 'li', line.slice(2));
+      const [title, rawDate = '', build, revision] = line.slice(3).split('|').map(part => part.trim());
+      const date = rawDate.replace(/^Updated /, '');
+      const isDaily = (title === 'Daily' || title === 'Unreleased') && isoDate.test(date);
+      entry = { title, date, build, revision, isDaily, changes: [] };
+      if (isDaily) {
+        if (!daily.has(date)) daily.set(date, entry);
+        entry = daily.get(date);
+      } else history.push(entry);
+    } else if (line.startsWith('- ') && entry) {
+      entry.changes.push(line.slice(2));
     }
   }
+  const ongoing = daily.get(today) ?? { date: today, isDaily: true, changes: [] };
+  daily.delete(today);
+  const previous = [...daily.values(), ...history].sort((a, b) => b.date.localeCompare(a.date));
+  for (const row of [ongoing, ...previous]) {
+    const { title, date, build, revision, isDaily, changes } = row;
+    const label = row === ongoing ? '今日版本' : isDaily ? '每日版本' : /^\d/.test(title) ? 'v' + title : title;
+    const [heading, details] = addRow(table, label, date);
+    if (isoDate.test(date)) {
+      const state = row === ongoing ? 'current' : date > today ? 'planned' : 'released';
+      append(heading, 'small', { current: '进行中', planned: '计划中', released: '已发布' }[state])
+        .dataset.releaseState = state;
+    }
+    if (build) append(heading, 'small', '构建 ' + build);
+    if (revision) append(heading, 'code', revision);
+    if (changes.length) {
+      const list = append(details, 'ul');
+      for (const change of changes) append(list, 'li', change);
+    } else if (row === ongoing) append(details, 'p', '暂无更新记录。');
+  }
+}
+
+function refreshNotes() {
+  const today = todayInShanghai();
+  if (notesSource === undefined || today === notesDate) return;
+  notesDate = today;
+  renderNotes(notesSource, today);
 }
 
 function renderRevisions(revisions) {
@@ -121,6 +165,8 @@ function renderRevisions(revisions) {
 document.querySelector('#open-version-log').onclick = async () => {
   dialog.showModal();
   fitDialog();
+  refreshNotes();
+  dateTimer = setInterval(refreshNotes, 30000);
   if (loading || !content.hidden) return;
   loading = true;
   status.textContent = '正在读取版本记录…';
@@ -128,7 +174,8 @@ document.querySelector('#open-version-log').onclick = async () => {
     const response = await fetch('/api/version');
     if (!response.ok) throw new Error('Version log unavailable');
     const { version, buildNumber, notes, revisions, applicationSourceLines, projectSourceLines } = await response.json();
-    renderNotes(notes);
+    notesSource = notes;
+    refreshNotes();
     renderRevisions(revisions);
     status.textContent = 'v' + version + ' · 构建 ' + buildNumber;
     const counts = document.querySelector('#version-source-lines');

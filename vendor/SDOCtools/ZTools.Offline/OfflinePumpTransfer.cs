@@ -25,7 +25,7 @@ public sealed partial class OfflineProject
         };
         if (itemRow == 21)
             entries = entries.Concat(new (int, int, string)[] {
-                (10, 6, details.Client), (11, 6, details.Project), (12, 6, details.CustomerOrder), (10, 11, details.Company)
+                (10, 6, details.Client), (11, 6, details.Project), (12, 6, details.CustomerOrder)
             }).ToArray();
         foreach (var (row, col, input) in entries)
         {

@@ -15,20 +15,31 @@ namespace PumpSelectionTools
         public double StageMultiplier => ReferenceStages is int basis ? (double)Stages / basis : 1;
         public bool MaximumImpellerOnly { get; init; }
         public bool EstimateTrimPerformance { get; init; }
+        public double MaxTrimHeadDropPercent { get; init; }
+        public bool AllowViscosityCorrection { get; init; }
         public string SharedHydraulicApiType { get; init; }
         public double? MinimumFlowM3h { get; init; }
         public bool UsesPlottedEfficiency { get; init; }
+        public string SourceCurveNumber { get; init; }
         public double[][] SharedNpshr { get; init; } = Array.Empty<double[]>();
 
-        private static readonly Lazy<PdfTrimCurves> k50551 = new(() =>
-        {
-            using var data = typeof(PdfTrimCurves).Assembly.GetManifestResourceStream("PumpSelectionTools.Hydcalc.K50551-PDF21.json")
-                ?? throw new FileNotFoundException("Missing K50551 PDF curve data.");
-            return JsonSerializer.Deserialize<PdfTrimCurves>(data, new JsonSerializerOptions(JsonSerializerDefaults.Web))
-                ?? throw new InvalidDataException("Invalid K50551 PDF curve data.");
-        });
+        private static readonly Lazy<PdfTrimCurves> k50551 = new(() => Load("K50551-PDF21"));
+        private static readonly Lazy<PdfTrimCurves> bb3_418 = new(() => Load("BB3_418-PDF") with { AllowViscosityCorrection = true });
 
-        public static PdfTrimCurves For(string curveNumber) => curveNumber == "K50551" ? k50551.Value : null;
+        private static PdfTrimCurves Load(string resource)
+        {
+            using var data = typeof(PdfTrimCurves).Assembly.GetManifestResourceStream("PumpSelectionTools.Hydcalc." + resource + ".json")
+                ?? throw new FileNotFoundException("Missing PDF curve data: " + resource);
+            return JsonSerializer.Deserialize<PdfTrimCurves>(data, new JsonSerializerOptions(JsonSerializerDefaults.Web))
+                ?? throw new InvalidDataException("Invalid PDF curve data: " + resource);
+        }
+
+        public static PdfTrimCurves For(string curveNumber) => curveNumber switch
+        {
+            "K50551" => k50551.Value,
+            "BB3_418" => bb3_418.Value,
+            _ => null
+        };
 
         public double MinDiameter => Impellers.Min(impeller => impeller.DiameterMm);
         public double MaxDiameter => Impellers.Max(impeller => impeller.DiameterMm);
@@ -50,7 +61,17 @@ namespace PumpSelectionTools
 
         public bool HasTrimEstimate(double diameter) => EstimateTrimPerformance && diameter < MaxDiameter - 1e-8;
 
-        internal static bool SupportsViscosity(HydcalcCurve curve) => curve.Family is "A" or "APP";
+        public double? TrimHeadAllowancePercent(double diameter)
+        {
+            if (MaxTrimHeadDropPercent <= 0 || !HasTrimEstimate(diameter)) return null;
+            double max = MaxDiameter, min = MinDiameter;
+            // Apply the allowance in proportion to trim depth; the measured full diameter stays at 0%.
+            return max > min ? MaxTrimHeadDropPercent * Math.Clamp((max - diameter) / (max - min), 0, 1) : null;
+        }
+
+        private double HeadFactor(double diameter) => 1 - (TrimHeadAllowancePercent(diameter) ?? 0) / 100;
+
+        public bool SupportsViscosity(string family) => AllowViscosityCorrection || family is "A" or "APP";
 
         internal double? ViscousDiameterAtDuty(HydcalcCurve curve, int rpm, double flow, double head, double viscosity)
         {
@@ -88,15 +109,32 @@ namespace PumpSelectionTools
                 if (MaximumImpellerOnly) return null;
             }
             var traces = Impellers.OrderBy(impeller => impeller.DiameterMm).ToArray();
-            double? previous = null;
+            double? previous = null, previousRawHead = null;
             for (int i = 0; i < traces.Length; i++)
             {
-                var current = AtFlow(traces[i].Head, flow / speed) * speed * speed * StageMultiplier;
-                if (current is double exact && Math.Abs(exact - head) < 1e-8) return traces[i].DiameterMm;
+                double upperDiameter = traces[i].DiameterMm;
+                var rawHead = AtFlow(traces[i].Head, flow / speed) * speed * speed * StageMultiplier;
+                var current = rawHead * HeadFactor(upperDiameter);
+                if (current is double exact && Math.Abs(exact - head) < 1e-8) return upperDiameter;
                 if (previous is double low && current is double high && low < head && head < high)
-                    return traces[i - 1].DiameterMm + (traces[i].DiameterMm - traces[i - 1].DiameterMm) *
-                        (head - low) / (high - low);
+                {
+                    double lowerDiameter = traces[i - 1].DiameterMm, span = upperDiameter - lowerDiameter;
+                    if (MaxTrimHeadDropPercent <= 0) return lowerDiameter + span * (head - low) / (high - low);
+
+                    // Solve using the same raw-trace interpolation and diameter-dependent factor as Sample.
+                    double a = 0, b = 1;
+                    for (int step = 0; step < 44; step++)
+                    {
+                        double t = (a + b) / 2;
+                        double estimate = (previousRawHead.Value + (rawHead.Value - previousRawHead.Value) * t) *
+                            HeadFactor(lowerDiameter + span * t);
+                        if (estimate < head) a = t;
+                        else b = t;
+                    }
+                    return lowerDiameter + span * (a + b) / 2;
+                }
                 previous = current;
+                previousRawHead = rawHead;
             }
             return null;
         }
@@ -123,13 +161,14 @@ namespace PumpSelectionTools
             PdfTrimSample Water(double flow) => Sample(original, rpm, flow, hydraulics, npsh, diameter);
             correction = null;
             if (viscosityCst <= 1) return Water;
-            if (!SupportsViscosity(original)) return flow => new PdfTrimSample(flow, null, null, null, null, null);
+            if (!SupportsViscosity(original.Family)) return flow => new PdfTrimSample(flow, null, null, null, null, null);
             // Determine the water BEP from the digitized trim itself, not the maximum-diameter catalog proxy.
             var bep = WaterFlows(original, rpm, diameter, hydraulics, npsh).Distinct()
                 .Select(Water).Where(point => point.Head > 0 && point.Efficiency is > 0 and <= 100)
                 .DefaultIfEmpty().MaxBy(point => point.Efficiency);
             if (bep.Head is not double head ||
-                !HydcalcViscosity.TryCreate(viscosityCst, bep.Flow, head, rpm, out var factors))
+                !HydcalcViscosity.TryCreate(viscosityCst, bep.Flow, ReferenceStages.HasValue ? head / Stages : head, rpm,
+                    out var factors))
                 return flow => new PdfTrimSample(flow, null, null, null, null, null);
             double? cn = factors.Flow == 1 ? 1 : bep.Npshr is > 0 and var waterNpsh
                 ? factors.Npsh(waterNpsh, rpm) : null;
@@ -150,10 +189,11 @@ namespace PumpSelectionTools
         {
             double speed = (double)rpm / Rpm;
             var flows = hydraulics.SelectMany(trace => trace.Head.Concat(trace.Power)).Concat(npsh.SelectMany(trace => trace.Npshr))
+                .Concat(SharedNpshr)
                 .Select(row => row[0] * speed);
             if (UsesPlottedEfficiency)
                 flows = flows.Concat(Impellers.SelectMany(trace => trace.Power.Concat(trace.Efficiency))
-                    .Concat(SharedNpshr).Select(row => row[0] * speed));
+                    .Select(row => row[0] * speed));
             if (HasTrimEstimate(diameter))
             {
                 var full = Impellers.MaxBy(impeller => impeller.DiameterMm);
@@ -181,7 +221,7 @@ namespace PumpSelectionTools
             }
             var head = Interpolate(hydraulics, trace => AtFlow(trace.Head, referenceFlow)) * speedSquared * StageMultiplier;
             if (HasTrimEstimate(diameter))
-                return EstimateLoTrim(diameter, flow, head, referenceFlow, speedSquared);
+                return EstimateLoTrim(diameter, flow, head * HeadFactor(diameter), referenceFlow, speed);
             var powerSources = UsesPlottedEfficiency ? Bracket(Impellers.Where(trace => trace.Power.Length > 0), diameter) : hydraulics;
             var power = Interpolate(powerSources, trace => AtFlow(trace.Power, referenceFlow)) * speedSquared * speed * StageMultiplier;
             var efficiency = UsesPlottedEfficiency
@@ -212,7 +252,7 @@ namespace PumpSelectionTools
             return new PdfTrimSample(flow, head, power, efficiency, npshr * speedSquared, source);
         }
 
-        private PdfTrimSample EstimateLoTrim(double diameter, double flow, double? head, double referenceFlow, double speedSquared)
+        private PdfTrimSample EstimateLoTrim(double diameter, double flow, double? head, double referenceFlow, double speed)
         {
             var full = Impellers.MaxBy(impeller => impeller.DiameterMm);
             var equivalentFlow = referenceFlow * full.DiameterMm / diameter;
@@ -221,7 +261,19 @@ namespace PumpSelectionTools
             {
                 // Head is already interpolated between measured diameters. Use the full-impeller
                 // efficiency at the similarity flow, reconciled against measured power at that point.
-                if (AtFlow(full.Head, equivalentFlow) is > 0 and var fullHead &&
+                if (MaxTrimHeadDropPercent > 0)
+                {
+                    // No trim-specific power test is published. Use the larger of the two in-range
+                    // full-impeller readings as a preliminary sizing estimate, without a trim power credit.
+                    if (AtFlow(full.Head, equivalentFlow) is > 0 &&
+                        AtFlow(full.Power, referenceFlow) is > 0 and var atDutyPower &&
+                        AtFlow(full.Power, equivalentFlow) is > 0 and var atEquivalentPower)
+                    {
+                        power = Math.Max(atDutyPower, atEquivalentPower) * speed * speed * speed * StageMultiplier;
+                        efficiency = 100 * 9.81 * flow * head.Value / (3600 * power.Value);
+                    }
+                }
+                else if (AtFlow(full.Head, equivalentFlow) is > 0 and var fullHead &&
                     AtFlow(full.Power, equivalentFlow) is > 0 and var fullPower &&
                     AtFlow(full.Efficiency, equivalentFlow) is > 0 and <= 100 and var plotted)
                 {
@@ -235,12 +287,12 @@ namespace PumpSelectionTools
                 // Do not credit a lower NPSHr for a smaller trim or extend the measured trace.
                 if (AtFlow(full.Npshr, referenceFlow) is > 0 and var atDuty &&
                     AtFlow(full.Npshr, equivalentFlow) is > 0 and var atEquivalent)
-                    npshr = Math.Max(atDuty, atEquivalent) * speedSquared;
+                    npshr = Math.Max(atDuty, atEquivalent) * speed * speed;
             }
             return new PdfTrimSample(flow, head, power, efficiency, npshr, npshr.HasValue ? LoTrimEstimatedNpshr : null);
         }
 
-        // The traces are raster digitizations: interpolate between points without extending their domain.
+        // Interpolate digitized traces without extending their domain.
         public static double? AtFlow(double[][] points, double flow)
         {
             if (points.Length == 0 || flow < points[0][0] - 1e-9 || flow > points[^1][0] + 1e-9) return null;

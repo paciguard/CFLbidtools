@@ -73,7 +73,7 @@ namespace PumpSelectionTools
                 var key = (row.Family, row.Size, row.CurveNumber, reference.Rpm);
                 if (seen.Contains(key)) continue;
                 var match = HydcalcSizing.FromPdf(source.Property, source.Curve, reference, duty, new HydcalcSizingOptions(), reference.Rpm);
-                if (match != null && seen.Add(key)) yield return match;
+                if (match != null && (match.FlowReview?.Allowed == false || seen.Add(key))) yield return match;
             }
         }
     }

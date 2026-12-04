@@ -11,9 +11,11 @@ namespace PumpSelectionTools
 {
     public static class HydcalcSelectionPlotter
     {
+        public const string PreferredRegionTag = "PreferredRegion";
+
         public static PlotModel[] Create(HydcalcSelection selection, double density, double? efficiencyOverride = null,
             double? dutyFlow = null, double? dutyHead = null, int? dutyRpm = null,
-            double preferredMin = 0.7, double preferredMax = 1.2, string series = null)
+            double preferredMin = HydcalcSizing.PreferredMinRatio, double preferredMax = HydcalcSizing.PreferredMaxRatio, string series = null)
         {
             double viscosity = selection.ViscosityCst;
             double? firstStageRatio = selection.FirstStageTrimRatio;
@@ -37,7 +39,7 @@ namespace PumpSelectionTools
                     ViscosityCst = viscosity, FirstStageTrimRatio = firstStageRatio };
             }
             var head = Model((series ?? selection.Property.Field(0)) + " " + selection.Property.Field(1), "Head (m)");
-            head.Legends.Add(new Legend { LegendPosition = LegendPosition.TopRight, LegendPlacement = LegendPlacement.Inside,
+            head.Legends.Add(new PreviewLegend { LegendPosition = LegendPosition.TopRight, LegendPlacement = LegendPlacement.Inside,
                 LegendFontSize = 8, LegendSymbolLength = 18, LegendSymbolMargin = 4,
                 LegendPadding = 5, LegendItemSpacing = 2, LegendBackground = OxyColors.White, LegendBorder = OxyColors.Gray });
             head.Axes.Add(new LinearAxis { Position = AxisPosition.Right, Key = "Efficiency", Title = "Efficiency (%)",
@@ -152,8 +154,7 @@ namespace PumpSelectionTools
             }
             else
             {
-                var firstNpsh = npshCurve.Points.FirstOrDefault(p => p.Npshr > 0);
-                if (firstNpsh?.FlowM3h > 0) mcsfBase = firstNpsh.FlowM3h * selection.Rpm / npshCurve.Rpm.Value;
+                mcsfBase = HydcalcSizing.NativeMinimumFlow(npshCurve, selection.Rpm, 1, selection.Options) ?? double.NaN;
             }
             if (!double.IsNaN(mcsfBase))
                 AddMcsfCurve(head, minimum, mcsfBase,
@@ -204,6 +205,8 @@ namespace PumpSelectionTools
                     reference.EstimateTrimPerformance ? " / published max impeller" :
                     reference.MaximumImpellerOnly ? " / max impeller only" :
                     reference.IsPublishedDiameter(diameter) ? "" : " / interpolated trim");
+            if (reference.TrimHeadAllowancePercent(diameter) is double headAllowance)
+                head.Subtitle += $" / {headAllowance:0.#}% trim head allowance";
             if (reference.SharedHydraulicApiType != null)
                 head.Subtitle += $"\nShared {reference.SharedHydraulicApiType} hydraulics; preliminary";
             npsh.Subtitle = viscosity > 1 ? "Estimated for viscosity; verify with manufacturer" :
@@ -225,7 +228,7 @@ namespace PumpSelectionTools
             {
                 var maxAt = reference.Sampler(selection.Curve, selection.Rpm, reference.MaxDiameter, viscosity, out _);
                 var minAt = reference.Sampler(selection.Curve, selection.Rpm, reference.MinDiameter, viscosity, out _);
-                var region = new AreaSeries { Title = "Preferred region (est.)", Fill = OxyColor.FromArgb(220, 0, 255, 255),
+                var region = new AreaSeries { Title = "Preferred region (est.)", Tag = PreferredRegionTag, Fill = OxyColor.FromArgb(220, 0, 255, 255),
                     Color = OxyColors.Cyan, StrokeThickness = 1 };
                 for (int i = 0; i <= 80; i++)
                 {
@@ -263,6 +266,16 @@ namespace PumpSelectionTools
         private static PdfTrimSample Best(IEnumerable<PdfTrimSample> samples) =>
             samples.Where(p => p.Efficiency is > 0 and <= 100).DefaultIfEmpty().MaxBy(p => p.Efficiency);
 
+        private sealed class PreviewLegend : Legend
+        {
+            public override OxySize GetLegendSize(IRenderContext context, OxySize available)
+            {
+                // SVG text measurement can underestimate the width of the diameter labels.
+                var size = base.GetLegendSize(context, available);
+                return new OxySize(Math.Min(available.Width, size.Width + 2 * LegendFontSize), size.Height);
+            }
+        }
+
         public static double EstimateShutoffPower(IList<DataPoint> points)
         {
             var first = points[0];
@@ -295,7 +308,7 @@ namespace PumpSelectionTools
             if (maxBepFlow <= 0 || !double.IsFinite(maxCorrection) || !double.IsFinite(minCorrection)) return;
             double minFlowFactor, hFactor, effQ, effFactor;
             HydcalcMath.TrimFactors(selection.Curve, minRatio, out minFlowFactor, out hFactor, out effQ, out effFactor);
-            var region = new AreaSeries { Title = "Preferred region", Fill = OxyColor.FromArgb(220, 0, 255, 255),
+            var region = new AreaSeries { Title = "Preferred region", Tag = PreferredRegionTag, Fill = OxyColor.FromArgb(220, 0, 255, 255),
                 Color = OxyColors.Cyan, StrokeThickness = 1 };
             bool started = false;
             for (int i = 0; i <= 80; i++)
@@ -317,7 +330,7 @@ namespace PumpSelectionTools
             {
                 if (Math.Abs(1 - minRatio) < 1e-9)
                 {
-                    var segment = new LineSeries { Title = "Preferred region", Color = OxyColors.Cyan, StrokeThickness = 8 };
+                    var segment = new LineSeries { Title = "Preferred region", Tag = PreferredRegionTag, Color = OxyColors.Cyan, StrokeThickness = 8 };
                     foreach (var point in region.Points) segment.Points.Add(point);
                     model.Series.Insert(0, segment);
                 }
@@ -355,7 +368,7 @@ namespace PumpSelectionTools
             var points = series.Points.Where(p => !double.IsNaN(p.Y) && !double.IsInfinity(p.Y) && p.Y > 0).ToList();
             if (points.Count == 0) return;
             model.Annotations.Add(new PlotBoundaryTextAnnotation { Text = label + " D=" + diameter.ToString("0.#") + " mm",
-                TextPosition = points[points.Count / 4], TextColor = series.Color, Stroke = OxyColors.Transparent,
+                TextPosition = points[points.Count / 4], CurveStart = points[0], TextColor = series.Color, Stroke = OxyColors.Transparent,
                 FontSize = 10, FontWeight = FontWeights.Bold });
         }
         public static void AddDutyMarker(PlotModel model, double x, double y)
@@ -398,6 +411,8 @@ namespace PumpSelectionTools
 
     public sealed class PlotBoundaryTextAnnotation : TextAnnotation
     {
+        internal DataPoint? CurveStart { get; init; }
+        public bool PreferCurveStart { get; set; }
         public OxyRect LastRenderedBounds { get; private set; }
 
         private struct ScreenSegment
@@ -472,28 +487,39 @@ namespace PumpSelectionTools
                         w = noteSize.Width + note.Padding.Left + note.Padding.Right;
                         h = noteSize.Height + note.Padding.Top + note.Padding.Bottom;
                         if (w > area.Width - 8 || h > area.Height - 8) continue;
-                        double originalX = note.XAxis.Transform(note.TextPosition.X), originalY = note.YAxis.Transform(note.TextPosition.Y);
+                        var anchor = note.PreferCurveStart && note.CurveStart is DataPoint start ? start : note.TextPosition;
+                        double originalX = note.XAxis.Transform(anchor.X), originalY = note.YAxis.Transform(anchor.Y);
                         nx = Math.Max(area.Left + 4 + w / 2, Math.Min(area.Right - 4 - w / 2, originalX));
                         ny = Math.Max(area.Top + 4 + h / 2, Math.Min(area.Bottom - 4 - h / 2, originalY));
                         var yCandidates = new List<double> { ny, area.Top + 4 + h / 2, area.Bottom - 4 - h / 2 };
-                        for (double d = Math.Max(3, h / 3); d <= area.Height; d += Math.Max(3, h / 3))
+                        double yStep = note.PreferCurveStart ? 2 : Math.Max(3, h / 3);
+                        for (double d = yStep; d <= area.Height; d += yStep)
                         { yCandidates.Add(ny - d); yCandidates.Add(ny + d); }
                         var xCandidates = new List<double> { nx, area.Left + 4 + w / 2, area.Right - 4 - w / 2 };
                         for (double d = Math.Max(8, w / 4); d <= area.Width; d += Math.Max(8, w / 4))
                         { xCandidates.Add(nx - d); xCandidates.Add(nx + d); }
-                        foreach (double candidateX in xCandidates.OrderBy(v => Math.Abs(v - originalX)))
+                        double preferredX = note.PreferCurveStart ? nx : originalX;
+                        // Try a slightly smaller label before moving far from the curve start.
+                        double nearest = note.PreferCurveStart && fraction > 0.8 ? 2 * h : double.PositiveInfinity;
+                        double gap = note.PreferCurveStart ? 2 : 3;
+                        var sortedY = yCandidates.OrderBy(v => Math.Abs(v - originalY)).ToArray();
+                        foreach (double candidateX in xCandidates.OrderBy(v => Math.Abs(v - preferredX)))
                         {
                             if (candidateX - w / 2 < area.Left + 4 || candidateX + w / 2 > area.Right - 4) continue;
-                            foreach (double candidateY in yCandidates.OrderBy(v => Math.Abs(v - originalY)))
+                            double xDistance = Math.Abs(candidateX - preferredX);
+                            if (xDistance >= nearest) break;
+                            foreach (double candidateY in sortedY)
                             {
                                 if (candidateY - h / 2 < area.Top + 4 || candidateY + h / 2 > area.Bottom - 4) continue;
-                                var bounds = new OxyRect(candidateX - w / 2 - 3, candidateY - h / 2 - 3, w + 6, h + 6);
+                                double distance = xDistance + Math.Abs(candidateY - originalY);
+                                if (distance >= nearest) break;
+                                var bounds = new OxyRect(candidateX - w / 2 - gap, candidateY - h / 2 - gap, w + 2 * gap, h + 2 * gap);
                                 if (occupied.Any(other => bounds.Right > other.Left && bounds.Left < other.Right &&
                                     bounds.Bottom > other.Top && bounds.Top < other.Bottom)) continue;
                                 if (curves.Any(line => Intersects(bounds, line))) continue;
-                                nx = candidateX; ny = candidateY; found = true; break;
+                                nx = candidateX; ny = candidateY; nearest = distance; found = true; break;
                             }
-                            if (found) break;
+                            if (found && !note.PreferCurveStart) break;
                         }
                         if (found) break;
                     }

@@ -10,6 +10,7 @@ using SixLabors.ImageSharp.Processing;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using ZTools.Engine;
+using ZTools.Offline;
 
 namespace ZTools.Standalone;
 
@@ -19,7 +20,7 @@ public sealed record SheetOptions(double MinX=0,double MinY=0,double MaxX=420,do
 }
 public sealed record PlotItem(string Type,double[][] Points,string Text=null,double Height=0,double Angle=0,string Layer="0",bool Closed=false,string Align="left",double WidthFactor=1,
     [property: JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] string ImageBase64=null);
-public sealed record PlotScene(List<PlotItem> Items,List<string> Unsupported,SheetOptions Frame);
+public sealed record PlotScene(List<PlotItem> Items,List<string> Unsupported,SheetOptions Frame,bool Risen=false);
 
 public static class DrawingOutput
 {
@@ -191,11 +192,19 @@ public static class DrawingOutput
     }
     public static void Pdf(string path,PlotScene scene)
     {
+        using var output=File.Create(path);
+        Pdf(output,scene,clean:false);
+    }
+
+    internal static void Pdf(Stream output,PlotScene scene,bool clean)
+    {
         EnsurePdfFonts();
         scene.Frame.Validate();
         if(scene.Unsupported.Count>0)throw new InvalidOperationException("PDF 尚未支持这些模板实体："+string.Join("、",scene.Unsupported)+"。请先转换或检查模板。");
-        using var pdf=new PdfDocument();pdf.Info.Title="凯乐提交图纸";
-        using var watermark = PdfWatermark();
+        using var pdf=new PdfDocument();pdf.Info.Title=scene.Risen ? "瑞升提交图纸" : "凯乐提交图纸";
+        using var watermark = clean || scene.Risen ? null : PdfWatermark();
+        using var logoSource = scene.Risen ? ReportBranding.OpenRisenLogo() : null;
+        using var logo = logoSource == null ? null : XImage.FromStream(logoSource);
         for(int copy=0;copy<scene.Frame.Copies;copy++)
         {
             var page=pdf.AddPage();page.Width=PdfSharp.Drawing.XUnit.FromMillimeter(420);page.Height=PdfSharp.Drawing.XUnit.FromMillimeter(297);
@@ -207,7 +216,14 @@ public static class DrawingOutput
             XPoint Map(double[] p)=>new(ox+(p[0]-scene.Frame.MinX)*scale,page.Height.Point-oy-(p[1]-scene.Frame.MinY)*scale);
             var frame = new XRect(ox, oy, (scene.Frame.MaxX-scene.Frame.MinX)*scale, (scene.Frame.MaxY-scene.Frame.MinY)*scale);
             gfx.IntersectClip(frame);
-            DrawWatermarkTiles(gfx, frame, watermark);
+            if(watermark!=null)DrawWatermarkTiles(gfx, frame, watermark);
+            if (logo != null)
+            {
+                // The shared A3 title block has a clear space left of the centered company name.
+                var badge = Map(new[] { 326d, 22d });
+                double badgeWidth = 18 * scale;
+                gfx.DrawImage(logo, badge.X, badge.Y, badgeWidth, badgeWidth * logo.PixelHeight / logo.PixelWidth);
+            }
             foreach (var item in scene.Items.Where(i => i.Type == "image"))
             {
                 var origin = Map(item.Points[0]);
@@ -239,7 +255,7 @@ public static class DrawingOutput
                 }
             }
         }
-        pdf.Save(path);
+        pdf.Save(output,false);
     }
     private static void DrawWatermarkTiles(XGraphics gfx, XRect frame, XImage logo)
     {
@@ -273,6 +289,8 @@ public static class DrawingOutput
         if(kinds.Length==0||kinds.Any(k=>!valid.Contains(k)))throw new InvalidOperationException("请选择需要生成的图纸类型。");
         int count=book.ValidateInput();
         if(selected.Length==0||selected.Any(k=>k<0||k>=count))throw new InvalidOperationException("请选择有效的设备行。");
+        string company = ReportBranding.CompanyName(book.Cell("input", "K10"));
+        book.Book.Worksheets["input"].Range["K10"].Value2 = company;
         var engine=new SubmissionEngine(book,report);engine.PreparePid(count);
         string folder=Path.Combine(Path.GetDirectoryName(book.FilePath),"Output-Standalone",DateTime.Now.ToString("yyyyMMdd-HHmmss")+"-"+Guid.NewGuid().ToString("N")[..6]);
         Directory.CreateDirectory(folder);var notices=new List<string>();object previous=book.Book.Worksheets["Sheet1"].Range["C19"].Value2;
@@ -305,7 +323,7 @@ public static class DrawingOutput
                 if(!check.Entities.OfType<Insert>().SelectMany(i=>i.Attributes).Any(a=>a.Tag.Equals("SHEBEIWEIHAO",StringComparison.OrdinalIgnoreCase)&&a.Value==equipment))throw new InvalidOperationException("DWG 设备位号校验失败。");
                 // Export only after final placement has been saved and reopened,
                 // so preview/PDF geometry comes from the actual delivered DWG.
-                var scene=Scene(check,options);
+                var scene=Scene(check,options) with { Risen = ReportBranding.IsRisen(company) };
                 if(!scene.Items.Any(i=>i.Type=="text"&&i.Text==equipment))throw new InvalidOperationException("PDF 设备位号校验失败。");
                 if(kind=="SEC")
                 {

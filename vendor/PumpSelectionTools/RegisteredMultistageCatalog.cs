@@ -14,8 +14,11 @@ namespace PumpSelectionTools
         string SourceKind, string[] SelectionBlockers, string[] Notes, Bb2Trace[] Traces)
     {
         public bool AvailableForSelection => SelectionBlockers.Length == 0;
-        public bool SupportsTrimEstimates => ApiType == "BB4" && RegisterCode.StartsWith("BB4_LO_", StringComparison.OrdinalIgnoreCase);
-        public IEnumerable<string> ApplicableSeries => SupportsTrimEstimates ? PumpTypes.Append("XMR") : PumpTypes;
+        private bool SharesBb4Hydraulics => ApiType == "BB4" && RegisterCode.StartsWith("BB4_LO_", StringComparison.OrdinalIgnoreCase);
+        internal bool IsXda10070 => CurveNumber == "BB3_LO_SCSK_100-70_453";
+        public double MaxTrimHeadDropPercent => IsXda10070 ? 5 : 0;
+        public bool SupportsTrimEstimates => SharesBb4Hydraulics || MaxTrimHeadDropPercent > 0;
+        public IEnumerable<string> ApplicableSeries => SharesBb4Hydraulics ? PumpTypes.Append("XMR") : PumpTypes;
         public double[] DiametersMm => Traces.Where(trace => trace.Quantity == "head")
             .SelectMany(trace => trace.DiametersMm).Distinct().Order().ToArray();
         internal IEnumerable<int> AllowedStages => Enumerable.Range(StageLimits[0], StageLimits[1] - StageLimits[0] + 1)
@@ -65,7 +68,8 @@ namespace PumpSelectionTools
             var reference = new PdfTrimCurves(row.SourceFile, 0, row.CurveNumber, row.Rpm, impellers)
             {
                 ReferenceStages = row.ReferenceStages, MaximumImpellerOnly = !row.SupportsTrimEstimates,
-                EstimateTrimPerformance = row.SupportsTrimEstimates,
+                EstimateTrimPerformance = row.SupportsTrimEstimates, MaxTrimHeadDropPercent = row.MaxTrimHeadDropPercent,
+                AllowViscosityCorrection = row.IsXda10070,
                 MinimumFlowM3h = row.MinimumFlowM3h, UsesPlottedEfficiency = impellers[^1].Efficiency.Length > 0
             };
             foreach (string series in row.ApplicableSeries)
@@ -89,7 +93,7 @@ namespace PumpSelectionTools
 
         public static IEnumerable<HydcalcSelection> Search(HydcalcDuty duty, string family, string apiType)
         {
-            if (duty.Clearance != null || !double.IsFinite(duty.ViscosityCst) || duty.ViscosityCst is <= 0 or > 1 ||
+            if (duty.Clearance != null || !double.IsFinite(duty.ViscosityCst) || duty.ViscosityCst is <= 0 or > 3000 ||
                 !double.IsFinite(duty.Flow) || duty.Flow <= 0 || !double.IsFinite(duty.Head) || duty.Head <= 0 ||
                 !double.IsFinite(duty.Density) || duty.Density <= 0 || duty.Hz is not (50 or 60) ||
                 (duty.Npsha is double available && (!double.IsFinite(available) || available < 0)))
@@ -101,9 +105,11 @@ namespace PumpSelectionTools
                 var row = source.Row;
                 if ((!string.IsNullOrEmpty(filter) && !source.Series.Equals(filter, StringComparison.OrdinalIgnoreCase) &&
                         !source.Property.Field(0).Equals(filter, StringComparison.OrdinalIgnoreCase)) ||
+                    !HydcalcDuty.MatchesSize(duty.Size, row.Size) ||
+                    (duty.ViscosityCst > 1 && !source.Reference.SupportsViscosity(source.Curve.Family)) ||
                     !PumpFamilyPolicy.MatchesApiType(source.Property.Field(0), apiType) ||
                     (duty.FixedRpm is int rpm && rpm != row.Rpm) || !HydcalcSizing.MatchesPublishedSpeed(duty, row.Rpm) ||
-                    row.MinimumFlowM3h is double minimum && duty.Flow < minimum ||
+                    (!duty.ReviewModelFlow && row.MinimumFlowM3h is double minimum && duty.Flow < minimum) ||
                     PdfTrimCurves.AtFlow(source.MaximumHead, duty.Flow) is not (> 0))
                     continue;
 

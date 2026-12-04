@@ -2,6 +2,7 @@ using System.IO.Compression;
 using System.Text.Json;
 using NPOI.XSSF.UserModel;
 using OxyPlot;
+using OxyPlot.Axes;
 using OxyPlot.Series;
 using PumpSelectionTools;
 using ZTools.Offline;
@@ -68,6 +69,45 @@ Check(lowFlowReport.GetProperty("report").GetProperty("mcsfFlow").GetDouble() is
     !bb2Workbench.Search(lowFlowDuty with { Flow = 4.7 }).Any(pump => pump.Curve == "OH_700") &&
     !bb2Workbench.Search(comparisonDuty with { Flow = 4.7 }).Any(pump => pump.Curve == "OH_700"),
     "X 25-200 selection must follow the plotted minimum flow and retain its safety margin.");
+var exactFlowDuty = lowFlowDuty with { Size = "25-200", Flow = 4.7 };
+var exactReview = (PumpSearchReview)await Call("pumps/search-review", exactFlowDuty);
+var exactFlow = exactReview.Results.Single(pump => pump.Curve == "OH_700");
+Check(exactReview.Rejection == null && exactFlow.FlowReview is
+    { OutsidePreferred: true, BelowMinimum: false, Allowed: true, MinimumEstimated: false, MinimumStableFlow: > 4.35 and < 4.5 } &&
+    exactFlow.FlowReview.PreferredMin > exactFlowDuty.Flow, "Exact X 25-200 did not warn above MCSF and below the preferred range.");
+var belowStable = (PumpSearchReview)await Call("pumps/search-review", exactFlowDuty with { Flow = 4 });
+Check(belowStable.Results.Length == 0 && belowStable.Rejection is { BelowMinimum: true, MinimumStableFlow: > 4 },
+    "An exact model must not be selected below its workbook minimum stable flow.");
+Check(((PumpSearchReview)await Call("pumps/search-review", exactFlowDuty with { Npsha = .1 })).Results.Length == 0 &&
+    ((PumpSearchReview)await Call("pumps/search-review", exactFlowDuty with { Head = 200 })).Results.Length == 0,
+    "Reviewing operating range must not bypass NPSH checks or the head envelope.");
+using (var exactPdf = (WorkbenchDownload)await Call("pumps/export-pdf", new { duty = exactFlowDuty, index = exactFlow.Index }, save: true))
+    Check(IsPdf(exactPdf), "The valid exact-model curve must still export outside the preferred range.");
+const int checkSpeed = 2975;
+double speedRatio = (double)checkSpeed / exactFlow.Rpm;
+var scaledFlowDuty = exactFlowDuty with
+{
+    Rpm = checkSpeed, Flow = exactFlowDuty.Flow * speedRatio, Head = exactFlowDuty.Head * speedRatio * speedRatio
+};
+var speedReview = (PumpSearchReview)await Call("pumps/search-review", scaledFlowDuty);
+var speedHit = speedReview.Results.Single(pump => pump.Curve == exactFlow.Curve);
+Check(speedHit.Rpm == checkSpeed && speedHit.FlowReview is { OutsidePreferred: true, MinimumStableFlow: double scaledMcsf } &&
+    Math.Abs(speedHit.Diameter - exactFlow.Diameter) < .001 &&
+    Math.Abs(scaledMcsf - exactFlow.FlowReview!.MinimumStableFlow!.Value * speedRatio) < .001 &&
+    Math.Abs(speedHit.Npshr - exactFlow.Npshr * speedRatio * speedRatio) < .001,
+    "Exact-model flow limits and performance must use the selected rotation speed.");
+var endCurve = HydcalcCatalog.Bundled.Curves.Single(curve => curve.CurveNumber == exactFlow.Curve);
+var last = endCurve.Points.Last();
+double curveSpeedRatio = checkSpeed / endCurve.Rpm!.Value;
+var pastEnd = scaledFlowDuty with { Flow = last.FlowM3h * curveSpeedRatio + .05, Head = last.Head * curveSpeedRatio * curveSpeedRatio };
+Check(((PumpSearchReview)await Call("pumps/search-review", pastEnd)).Results.Length == 0,
+    "Exact-model selection must not extrapolate past the speed-adjusted curve endpoint.");
+var highFlowDuty = new PumpRequest(82, 39, Rpm: 2950, Family: "XC", Size: "50-200");
+var highFlowReview = (PumpSearchReview)await Call("pumps/search-review", highFlowDuty);
+Check(highFlowReview.Results.Any(pump => pump.Curve == "OH_750" && pump.FlowReview is
+        { OutsidePreferred: true, MinimumEstimated: true, PreferredMax: < 82, Allowed: true }) &&
+    !((PumpHit[])await Call("pumps/search", highFlowDuty with { Size = null })).Any(pump => pump.Curve == "OH_750"),
+    "An exact XC model should warn on high flow without broadening the general search.");
 var ratingDuty = new PumpRequest(20, 110, Density: 790, Rpm: 2950, Family: "X", XSubtype: "XA", ViscosityCp: 1);
 var originalRating = bb2Workbench.Search(ratingDuty).Single(pump => pump.Curve == "OH_716");
 var manualRating = new PumpRatingOverride(Efficiency: 45, Npshr: 1.25);
@@ -84,10 +124,69 @@ foreach (var (panel, title, expected) in new[] { (0, "Efficiency (%) (manual)", 
     Check(curve.Points.Any(point => Math.Abs(point.X - ratingDuty.Flow) < 1e-9 && Math.Abs(point.Y - expected) < 1e-9),
         "The edited curve missed the manual duty point: " + title);
 }
+var adjustedUsRating = PumpWorkbench.BuildReport(new(ratingDuty, originalRating.Index, RatingOverride: manualRating, Units: "us"));
+Check(adjustedUsRating.Pump == adjustedRating.Pump &&
+    adjustedUsRating.Report.HydraulicPower == adjustedRating.Report.HydraulicPower &&
+    adjustedUsRating.Report.ShutoffHead == adjustedRating.Report.ShutoffHead,
+    "Changing the plot units changed the computed performance.");
+var axisTitles = new[] { ("Head (ft)", "Head (m)", 1 / 0.3048), ("NPSHr (ft)", "NPSHr (m)", 1 / 0.3048),
+    ("Power (hp)", "Power (kW)", 1.34102209) };
+for (int panel = 0; panel < adjustedUsRating.Plots.Length; panel++)
+{
+    var plot = adjustedUsRating.Plots[panel];
+    var bottom = plot.Axes.Single(axis => axis.Position == AxisPosition.Bottom);
+    var top = plot.Axes.Single(axis => axis.Position == AxisPosition.Top);
+    var left = plot.Axes.Single(axis => axis.Position == AxisPosition.Left);
+    var right = plot.Axes.Single(axis => axis.Position == AxisPosition.Right && axis.Key != "Efficiency");
+    var (usTitle, metricTitle, factor) = axisTitles[panel];
+    Check(bottom.Title == "Flow (US gpm)" && top.Title == "Flow (m³/h)" &&
+        bottom.LabelFormatter(0.22712470704 * 100) == "100" && Math.Abs(bottom.Maximum - top.Maximum) < 1e-9 &&
+        left.Title == usTitle && right.Title == metricTitle &&
+        left.LabelFormatter(100 / factor) == "100" && Math.Abs(left.Maximum - right.Maximum) < 1e-9,
+        "The US primary and metric alternate scales do not represent the same curve coordinates.");
+    var metric = adjustedRating.Plots[panel];
+    var metricBottom = metric.Axes.Single(axis => axis.Position == AxisPosition.Bottom);
+    var metricTop = metric.Axes.Single(axis => axis.Position == AxisPosition.Top);
+    var metricLeft = metric.Axes.Single(axis => axis.Position == AxisPosition.Left);
+    var metricRight = metric.Axes.Single(axis => axis.Position == AxisPosition.Right && axis.Key != "Efficiency");
+    Check(metricBottom.Title == "Flow (m³/h)" && metricTop.Title == "Flow (US gpm)" &&
+        Math.Abs(metricTop.Maximum * 0.22712470704 - metricBottom.Maximum) < 1e-9 &&
+        metricLeft.Title == metricTitle && metricRight.Title == usTitle &&
+        Math.Abs(metricRight.Maximum / factor - metricLeft.Maximum) < 1e-9,
+        "Reversing the unit display did not move the metric scales back to the left and bottom.");
+}
+Check(adjustedUsRating.Plots[0].Axes.Single(axis => axis.Key == "Efficiency") is
+    { Minimum: 0, Maximum: 100, Position: AxisPosition.Right, PositionTier: 1 },
+    "The head chart must keep an independent 0–100% efficiency axis.");
+var secondaryDuty = ratingDuty with { SecondaryFlow = 24 };
+var secondaryRating = PumpWorkbench.BuildReport(new(secondaryDuty, originalRating.Index, RatingOverride: manualRating, Units: "us"));
+var secondMarker = secondaryRating.Plots[0].Series.OfType<ScatterSeries>().Single(series => series.Title == "Duty point 2").Points.Single();
+var secondaryRatedLine = secondaryRating.Plots[0].Series.OfType<LineSeries>().Single(line => line.Title.StartsWith("Rated D="));
+Check(bb2Workbench.Search(secondaryDuty).Single(pump => pump.Curve == "OH_716") == originalRating &&
+    secondaryRating.Pump == adjustedRating.Pump && secondMarker.X == 24 && secondaryRating.Report.SecondaryHead > 0 &&
+    secondMarker.Y == secondaryRating.Report.SecondaryHead &&
+    secondMarker.Y == PumpReportMetrics.Interpolate(secondaryRatedLine.Points, 24),
+    "The second flow must mark the rated curve without changing the selected pump or rating.");
+var secondaryOutside = PumpWorkbench.BuildReport(new(secondaryDuty with { SecondaryFlow = 1e6 }, originalRating.Index));
+Check(secondaryOutside.Report.SecondaryHead == null &&
+    !secondaryOutside.Plots[0].Series.Any(series => series.Title == "Duty point 2"),
+    "The secondary point must not be extrapolated beyond the rated curve.");
+using (var secondaryPdf = PumpWorkbench.CreateCurvePdf(new(secondaryDuty, originalRating.Index, null, Language: "zh", Units: "us")))
+    Check(IsPdf(secondaryPdf), "The secondary point did not export in a Chinese PDF.");
 var npshOnly = bb2Workbench.GetSelection(ratingDuty, originalRating.Index, new(Npshr: 1.25));
 Check(npshOnly.Power == originalRating.Power && npshOnly.Efficiency == originalRating.Efficiency &&
     bb2Workbench.GetSelection(ratingDuty, originalRating.Index) == originalRating,
     "An NPSHr-only adjustment changed power or the unmodified catalog result.");
+var xcRatingDuty = new PumpRequest(10, 25, Family: "XC");
+var xcBaseline = bb2Workbench.Search(xcRatingDuty).Single(pump => pump.Curve == "OH_735");
+var xcOverride = new PumpRatingOverride(Efficiency: 23, Npshr: 2.5);
+var xcMetric = PumpWorkbench.BuildReport(new(xcRatingDuty, xcBaseline.Index, RatingOverride: xcOverride, Units: "metric"));
+var xcUs = PumpWorkbench.BuildReport(new(xcRatingDuty, xcBaseline.Index, RatingOverride: xcOverride, Units: "us"));
+Check(xcBaseline.MotorKw == 2.2 && xcMetric.Pump is { Efficiency: 23, Npshr: 2.5, MotorKw: 4 } &&
+    Math.Abs(xcMetric.Pump.Power - 2.96195652173913) < 1e-8 && xcMetric.Pump == xcUs.Pump &&
+    xcMetric.Report.MotorMargin == 25 &&
+    xcUs.Plots[2].Axes.Single(axis => axis.Position == AxisPosition.Left).Title == "Power (hp)",
+    "XC 32-160 must recalculate shaft and motor power without changing the rating when units switch.");
 var npshLimitedDuty = ratingDuty with { Npsha = 2 };
 var npshLimitedIndex = bb2Workbench.Search(npshLimitedDuty).Single(pump => pump.Curve == "OH_716").Index;
 foreach (var invalid in new[] { new PumpRatingOverride(101), new PumpRatingOverride(0), new PumpRatingOverride(Npshr: -1),
@@ -226,6 +325,25 @@ Check(correctedRegisterRow.Size == "125-75" && correctedRegisterRow.RegisterCode
     "The confirmed correction lost provenance or bypassed the stage-basis blocker.");
 Check(registered.Where(row => row.ApiType == "BB3").All(row => row.Size == row.SourceSize),
     "The confirmed BB3 size corrections still disagree with the drawings.");
+var nativeBb3 = catalogCurves.Where(curve => PumpFamilyPolicy.GetApiTypeLabel(curve.Family) == "BB3").ToArray();
+var loBb3 = registered.Where(row => row.ApiType == "BB3").ToArray();
+Check(nativeBb3.Length == 34 && nativeBb3.All(curve => curve.Series == "XDA") &&
+    loBb3.Length == 31 && loBb3.All(curve => curve.ApplicableSeries.SequenceEqual(new[] { "XDA" })),
+    "All BB3 source records must publish under XDA.");
+var xdaLibrary = Enumerable.Range(1, 3).SelectMany(page =>
+    JsonSerializer.SerializeToElement(bb2Workbench.Catalog("XDA", null, page), json)
+        .GetProperty("records").EnumerateArray()).ToDictionary(row => row.GetProperty("curveNumber").GetString()!);
+Check(xdaLibrary.Count == 65 &&
+    nativeBb3.All(curve => xdaLibrary[curve.CurveNumber].GetProperty("size").GetString() == curve.Size &&
+        xdaLibrary[curve.CurveNumber].GetProperty("originalCurveNumber").GetString() == curve.OriginalCurveNumber) &&
+    loBb3.All(curve => xdaLibrary[curve.CurveNumber].GetProperty("size").GetString() == curve.SourceSize &&
+        xdaLibrary[curve.CurveNumber].GetProperty("originalCurveNumber").GetString() == curve.OriginalCurveNumber &&
+        xdaLibrary[curve.CurveNumber].GetProperty("availableForSelection").GetBoolean() == curve.AvailableForSelection),
+    "The XDA library lost a source size, original number, or selection hold.");
+Check(loBb3.Where(curve => curve.AvailableForSelection && curve.MaxTrimHeadDropPercent == 0).All(curve =>
+    xdaLibrary[curve.CurveNumber].GetProperty("issues").EnumerateArray()
+        .Any(issue => issue.GetString()!.StartsWith("Water selection only", StringComparison.Ordinal))),
+    "Water-only LO BB3 records must disclose their viscosity restriction in the library.");
 foreach (var (code, size, selectable) in new[]
 {
     ("BB3_LO_SCSK_520-120_472", "520-120", false), ("BB3_LO_SCSK_1000-220_477", "1000-220", false),
@@ -286,6 +404,17 @@ foreach (var record in registered.Where(row => row.AvailableForSelection))
                 shared.DiameterRatio == baseline.DiameterRatio && shared.Head == baseline.Head &&
                 shared.Npshr == baseline.Npshr && shared.Efficiency == baseline.Efficiency && shared.PowerKw == baseline.PowerKw,
                 "The XMR calculation did not match the BB4 source for " + record.CurveNumber);
+        }
+        else if (record.Size == "1200-200")
+        {
+            var xdaDuty = new PumpRequest(flow, dutyAtDrawing.Head, Density: dutyAtDrawing.Density,
+                Rpm: record.Rpm, Family: "XDA", ApiType: "BB3", Stages: stages, Size: record.SourceSize);
+            var result = bb2Workbench.Search(xdaDuty).Single(hit => hit.Curve == record.CurveNumber);
+            using var pdf = PumpWorkbench.CreateCurvePdf(new(xdaDuty, result.Index, null));
+            Check(result.ModelSeries == "XDA" && result.Size == record.SourceSize &&
+                result.OriginalCurve == record.OriginalCurveNumber &&
+                pdf.Name.Contains("XDA" + record.SourceSize) && IsPdf(pdf),
+                "The selectable BB3 LO curve did not use XDA and its source size in the PDF.");
         }
     }
     Check(matched, "No in-range test duty matched " + record.CurveNumber);
@@ -471,9 +600,13 @@ Check(catalogCurves.All(curve => (curve.CurveNumber != curve.Name || curve.Name 
     "A curve is missing a unique new number or its original number.");
 var options = JsonSerializer.SerializeToElement(await Call("pumps/options"), json);
 Check(options.GetProperty("families").EnumerateArray().Select(value => value.GetString()).SequenceEqual(
-    new[] { "A", "APP", "EPP", "MSD", "MSD2", "NPP", "OHH", "WPP", "X", "XC", "XDA", "XDB", "XDC", "XMB", "XMC", "XMD", "XMR", "XTT" }),
+    new[] { "A", "APP", "EPP", "NPP", "OHH", "WPP", "X", "XC", "XDA", "XDB", "XDC", "XMB", "XMC", "XMD", "XMR", "XTT" }),
     "Selection filters are not using the current pump series.");
 var sizesByFamily = options.GetProperty("sizes");
+var eligibleBb3Sizes = nativeBb3.Where(curve => curve.AvailableForSelection && !curve.IsFirstStageOnly).Select(curve => curve.Size)
+    .Concat(loBb3.Where(curve => curve.AvailableForSelection).Select(curve => curve.SourceSize)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+Check(eligibleBb3Sizes.SetEquals(sizesByFamily.GetProperty("XDA").EnumerateArray().Select(value => value.GetString()!)),
+    "The XDA model dropdown must list the selectable original sizes from both sources.");
 foreach (var (series, size) in new[] { ("A", "23-40"), ("APP", "33-100"), ("X", "25-200"), ("XC", "50-200") })
     Check(sizesByFamily.GetProperty(series).EnumerateArray().Any(value => value.GetString() == size),
         "Missing selectable size " + series + " " + size);
@@ -507,28 +640,151 @@ foreach (var invalid in new[] { mbDuty with { Clearance = "Hot" }, mbDuty with {
 }
 var msdLibrary = JsonSerializer.SerializeToElement(bb2Workbench.Catalog("MSDD", "MD-188.0", 1), json);
 Check(msdLibrary.GetProperty("total").GetInt32() == 1 &&
-    msdLibrary.GetProperty("records")[0].GetProperty("series").GetString() == "MSD2",
-    "The original MSD-DD curve was not retained under MSD2.");
-foreach (var (family, size, series, suction, stages) in new[] {
-    ("MSD", "14x16x26A", "MSD", "Single", 2), ("MSD-D", "10x10x14.5A", "MSD2", "Double", 3) })
+    msdLibrary.GetProperty("records")[0].GetProperty("series").GetString() == "XDA",
+    "The original MSD-DD curve was not retained under XDA.");
+foreach (var (family, size, suction, stages) in new[] {
+    ("MSD", "14x16x26A", "Single", 2), ("MSD-D", "10x10x14.5A", "Double", 3) })
 {
     var source = catalogCurves.Single(c => c.Family == family && c.Size == size);
     var bep = HydcalcSizing.Bep(source);
     var selected = new PumpRequest(bep.FlowM3h, bep.Head * stages, Rpm: (int)Math.Round(source.Rpm!.Value),
-        Family: series, ApiType: "BB3", Stages: stages, Clearance: "API");
+        Family: "XDA", ApiType: "BB3", Stages: stages, Clearance: "API", Size: size);
     var hit = bb2Workbench.Search(selected).FirstOrDefault(p => p.Size == size && p.Curve == source.CurveNumber);
-    Check(hit != null && hit.ModelSeries == series && hit.Suction == suction &&
-        !bb2Workbench.Search(selected with { Family = series == "MSD" ? "MSD2" : "MSD" }).Any(p => p.Curve == source.CurveNumber),
-        $"The {family} source curve was not isolated under {series}.");
-    if (series == "MSD2")
-    {
-        using var pdf = PumpWorkbench.CreateCurvePdf(new CurvePdfRequest(selected, hit!.Index, null));
-        Check(pdf.Name.Contains("MSD2" + size) && pdf.Content.Length > 5000, "The double-suction PDF did not use MSD2.");
-    }
+    Check(hit != null && hit.ModelSeries == "XDA" && hit.Suction == suction && hit.Family == family &&
+        hit.OriginalCurve == source.OriginalCurveNumber, $"The {family} source curve lost its identity under XDA.");
+    var chart = JsonSerializer.SerializeToElement(bb2Workbench.Curves(new(selected, hit!.Index)), json);
+    Check(chart.GetProperty("printPlots")[0].GetString()!.Contains("XDA " + size),
+        "The performance curve title did not preserve the original XDA size.");
+    using var pdf = PumpWorkbench.CreateCurvePdf(new CurvePdfRequest(selected, hit.Index, null));
+    Check(pdf.Name.Contains("XDA" + size) && IsPdf(pdf), "The native BB3 PDF did not use XDA and the source size.");
 }
 Check(ahlstarCurve.Family == "A" && ahlstarCurve.Size == "23-40" && ahlstarCurve.Points.Count == 40 &&
     ahlstarCurve.Issues.Count == 0 && HydcalcCatalog.Bundled.LinkedProperties(ahlstarCurve).Single().Field(0) == "A",
     "The A23-40 curve or hydraulic link is incomplete.");
+const double bb3Flow = 430 * 0.22712470704;
+const double bb3Head = 3003.2 * 0.3048;
+var corrected418 = PdfTrimCurves.For("BB3_418");
+Check(corrected418 is { Rpm: 2960, ReferenceStages: 1, SourceCurveNumber: "MSD2-818.435-51-11-00" } &&
+    corrected418.Impellers.Select(impeller => impeller.DiameterMm).SequenceEqual(new double[] { 298, 285, 270, 255, 239 }) &&
+    PdfTrimCurves.AtFlow(corrected418.Impellers[0].Head, bb3Flow) is > 121.05 and < 121.08 &&
+    PdfTrimCurves.AtFlow(corrected418.Impellers[^1].Head, bb3Flow) is > 65.04 and < 65.08,
+    "BB3_418 head traces did not match the five-diameter 2960 rpm source.");
+var bb3418Duty = new PumpRequest(bb3Flow, bb3Head, Rpm: 2960, Family: "XDA",
+    ApiType: "BB3", Stages: 11, Size: "3x6x11.75A");
+var bb3418Hit = bb2Workbench.Search(bb3418Duty).Single(hit => hit.Curve == "BB3_418");
+Check(bb3418Hit is { SourceRpm: 2960, StageLimits: { Minimum: 10, Maximum: 14 },
+        MinDiameter: 239, MaxDiameter: 298, Diameter: > 259.8 and < 259.9,
+        NpshrSource: "pdf-shared", Npshr: > 3.07 and < 3.09, Power: > 359 and < 363 } &&
+    Math.Abs(bb3418Hit.Head - bb3Head) < 1e-7 &&
+    !bb2Workbench.Search(bb3418Duty with { Stages = 9 }).Any(hit => hit.Curve == "BB3_418"),
+    "BB3_418 did not scale head/power by stage while keeping the shared NPSHr.");
+using (var correctedPdf = PumpWorkbench.CreateCurvePdf(new(bb3418Duty, bb3418Hit.Index, null, Units: "us")))
+    Check(IsPdf(correctedPdf), "The corrected BB3_418 curve did not export.");
+var lo453 = registered.Single(row => row.CurveNumber == "BB3_LO_SCSK_100-70_453");
+var lo453Duty = bb3418Duty with { Rpm = lo453.Rpm, Size = lo453.SourceSize };
+var lo453Max = lo453.Traces.Single(trace => trace.Quantity == "head" && trace.DiametersMm.SequenceEqual(new[] { 260d }));
+var loHead = PdfTrimCurves.AtFlow(lo453Max.Segments.Single(), bb3Flow)!.Value * lo453Duty.Stages!.Value;
+var lo453TrimDuty = lo453Duty with { Stages = 12 };
+var lo453Trim = bb2Workbench.Search(lo453TrimDuty).Single(hit => hit.Curve == lo453.CurveNumber);
+var nearFullTrim = bb2Workbench.Search(lo453Duty).Single(hit => hit.Curve == lo453.CurveNumber);
+double HeadAt(double diameter) => PdfTrimCurves.AtFlow(lo453.Traces.Single(trace => trace.Quantity == "head" &&
+    trace.DiametersMm.SequenceEqual(new[] { diameter })).Segments.Single(), bb3Flow)!.Value;
+double RawHead(PumpHit hit)
+{
+    double lower = lo453.DiametersMm.Last(diameter => diameter <= hit.Diameter);
+    double upper = lo453.DiametersMm.First(diameter => diameter >= hit.Diameter);
+    return (lower == upper ? HeadAt(lower) :
+        HeadAt(lower) + (HeadAt(upper) - HeadAt(lower)) * (hit.Diameter - lower) / (upper - lower)) * hit.Stages;
+}
+bool MeetsVariableAllowance(PumpHit hit) => hit.TrimHeadAllowancePercent is > 0 and <= 5 and var allowance &&
+    Math.Abs(allowance - 5 * (260 - hit.Diameter) / (260 - 221)) < 1e-8 &&
+    Math.Abs(hit.Head - RawHead(hit) * (1 - allowance / 100)) < 1e-7;
+double[][] FullTrace(string quantity) => lo453.Traces.Single(trace => trace.Quantity == quantity &&
+    trace.DiametersMm.SequenceEqual(new[] { 260d })).Segments.Single();
+double equivalentLoFlow = bb3Flow * 260 / lo453Trim.Diameter;
+double FullValue(string quantity) => Math.Max(PdfTrimCurves.AtFlow(FullTrace(quantity), bb3Flow)!.Value,
+    PdfTrimCurves.AtFlow(FullTrace(quantity), equivalentLoFlow)!.Value);
+Check(loHead is > 933.30 and < 933.32 && lo453Trim is
+        { Stages: 12, Diameter: > 221 and < 260, Rpm: 2950, TrimPerformanceEstimated: true } &&
+    nearFullTrim is { Stages: 11, Diameter: > 247 and < 260 } &&
+    MeetsVariableAllowance(lo453Trim) && MeetsVariableAllowance(nearFullTrim) &&
+    nearFullTrim.TrimHeadAllowancePercent < lo453Trim.TrimHeadAllowancePercent &&
+    Math.Abs(nearFullTrim.Head - bb3Head) < 1e-7 &&
+    Math.Abs(lo453Trim.Head - bb3Head) < 1e-7 &&
+    Math.Abs(lo453Trim.Power - 12 * FullValue("shaft_power")) < 1e-7 &&
+    Math.Abs(lo453Trim.Npshr - FullValue("npshr")) < 1e-7 &&
+    !bb2Workbench.Search(lo453TrimDuty with { Npsha = 3.5 }).Any(hit => hit.Curve == lo453.CurveNumber) &&
+    !bb2Workbench.Search(lo453TrimDuty with { Flow = 121 }).Any(hit => hit.Curve == lo453.CurveNumber) &&
+    bb2Workbench.Search(lo453Duty with { Head = loHead }).Any(hit =>
+        hit.Curve == lo453.CurveNumber && hit.Diameter == 260 && hit.TrimHeadAllowancePercent == null &&
+        !hit.TrimPerformanceEstimated),
+    "LO 100-70 did not solve the variable trim allowance or preserve the duty and full-impeller limits.");
+Check(lo453.StageLimits.SequenceEqual(new[] { 3, 12 }), "LO 100-70 must advertise the approved range.");
+const double deepTrimFlow = 70;
+var minimumHeadTrace = lo453.Traces.Single(trace => trace.Quantity == "head" && trace.DiametersMm.SequenceEqual(new[] { 221d }));
+var deepTrimDuty = lo453TrimDuty with
+{
+    Flow = deepTrimFlow,
+    Head = PdfTrimCurves.AtFlow(minimumHeadTrace.Segments.Single(), deepTrimFlow)!.Value * 12 * .95
+};
+Check(bb2Workbench.Search(deepTrimDuty).Any(hit => hit.Curve == lo453.CurveNumber &&
+    hit is { Diameter: 221, TrimHeadAllowancePercent: 5 } && Math.Abs(hit.Head - deepTrimDuty.Head) < 1e-7),
+    "LO 100-70 must permit the bounded 5% allowance at the minimum diameter.");
+foreach (int stages in new[] { 2, 3, 12, 13, 14 })
+{
+    var stagedDuty = lo453Duty with { Stages = stages, Head = stages * HeadAt(260) * .98 };
+    var hits = bb2Workbench.Search(stagedDuty).Where(hit => hit.Curve == lo453.CurveNumber).ToArray();
+    Check(stages is < 3 or > 12 ? hits.Length == 0 : hits.Length == 1 && hits[0] is
+        { StageLimits: { Minimum: 3, Maximum: 12 } } && MeetsVariableAllowance(hits[0]) &&
+        Math.Abs(hits[0].Head - stagedDuty.Head) < 1e-7, "Incorrect LO 100-70 result at stage count " + stages);
+}
+Check(registered.Where(row => row.ApiType == "BB3" && row.SupportsTrimEstimates)
+    .Select(row => row.CurveNumber).SequenceEqual(new[] { lo453.CurveNumber }),
+    "The 100-70 trim policy changed other LO BB3 curves.");
+var loCharts = JsonSerializer.SerializeToElement(bb2Workbench.Curves(new(lo453TrimDuty, lo453Trim.Index, Units: "us")), json);
+Check(loCharts.GetProperty("plots")[0].GetString()!.Contains(
+        $"{lo453Trim.TrimHeadAllowancePercent:0.#}% trim head allowance"),
+    "The LO 100-70 head plot did not identify the actual trim allowance.");
+foreach (var language in new[] { "en", "zh" })
+{
+    using var loPdf = PumpWorkbench.CreateCurvePdf(new(lo453TrimDuty, lo453Trim.Index, null, Language: language, Units: "us"));
+    Check(IsPdf(loPdf), $"The LO 100-70 trim did not export in {language}.");
+}
+var viscous10070Duty = lo453Duty with { Stages = 12, Density = 900, ViscosityCp = 36 };
+var viscous10070 = bb2Workbench.Search(viscous10070Duty).Single(hit => hit.Curve == lo453.CurveNumber);
+var water10070 = bb2Workbench.Search(viscous10070Duty with { ViscosityCp = null }).Single(hit => hit.Curve == lo453.CurveNumber);
+var viscous10070Chart = PumpWorkbench.BuildReport(new(viscous10070Duty, viscous10070.Index, Units: "us"));
+Check(viscous10070 is { Stages: 12, StageLimits: { Minimum: 3, Maximum: 12 }, TrimHeadAllowancePercent: > 0 and <= 5 } &&
+    viscous10070.Diameter > water10070.Diameter && viscous10070.Efficiency < water10070.Efficiency &&
+    viscous10070.Power > water10070.Power && viscous10070.Npshr > water10070.Npshr &&
+    Math.Abs(viscous10070.Head - bb3Head) < 1e-6 && viscous10070Chart.Report.ViscosityCst == 40 &&
+    viscous10070Chart.Report.ViscosityFactors is [< 1, < 1, < 1, > 1],
+    "XDA 100-70 viscosity must affect the selection and all rated performance estimates.");
+foreach (var (panel, title, value) in new[]
+{
+    (0, "Rated D=", viscous10070.Head), (1, "NPSHr", viscous10070.Npshr), (2, "Shaft power", viscous10070.Power)
+})
+{
+    var line = viscous10070Chart.Plots[panel].Series.OfType<LineSeries>()
+        .Single(series => series.Title.StartsWith(title, StringComparison.Ordinal));
+    Check(Math.Abs(PumpReportMetrics.Interpolate(line.Points, bb3Flow)!.Value - value) < 1e-6,
+        "The XDA plot does not pass through the viscosity-corrected duty point: " + title);
+}
+var threeStageDuty = viscous10070Duty with { Stages = 3, Head = viscous10070Duty.Head * 3 / 12 };
+var threeStage = bb2Workbench.Search(threeStageDuty).Single(hit => hit.Curve == lo453.CurveNumber);
+Check(Math.Abs(threeStage.Diameter - viscous10070.Diameter) < 1e-6 &&
+    Math.Abs(threeStage.Npshr - viscous10070.Npshr) < 1e-7 &&
+    Math.Abs(threeStage.Power * 12 / 3 - viscous10070.Power) < 1e-6,
+    "The XDA viscosity factors must use head per stage, without scaling NPSHr by stages.");
+foreach (var invalid in new[] { viscous10070Duty with { Stages = 11 }, viscous10070Duty with { Flow = 121 },
+    viscous10070Duty with { Stages = 13 }, viscous10070Duty with { Npsha = viscous10070.Npshr - .1 } })
+    Check(!bb2Workbench.Search(invalid).Any(hit => hit.Curve == lo453.CurveNumber),
+        "Viscosity must not bypass the XDA head, flow, stage, or NPSHa limits.");
+var viscous418Duty = bb3418Duty with { Density = 900, ViscosityCp = 36 };
+var viscous418 = bb2Workbench.Search(viscous418Duty).Single(hit => hit.Curve == "BB3_418");
+Check(Math.Abs(viscous418.Head - bb3Head) < 1e-6 && viscous418.Diameter > bb3418Hit.Diameter &&
+    PumpWorkbench.BuildReport(new(viscous418Duty, viscous418.Index)).Report.ViscosityFactors is [< 1, < 1, < 1, > 1],
+    "The documented BB3_418 per-stage curve did not apply its viscosity correction.");
 var aDuty = new PumpRequest(30, 150, Family: "A");
 foreach (var (family, curve, size, rpm, flow, head) in new[]
 {
@@ -845,12 +1101,65 @@ Check(curves.GetProperty("plots").GetArrayLength() == 3, "Expected all three cur
 var headingPlot = curves.GetProperty("printPlots")[0].GetString()!;
 Check(headingPlot.Contains("XC 50-200") && headingPlot.Contains(pump.Curve) && !headingPlot.Contains("CZ50-200/2"),
     "The printable plot must only label the new curve number.");
+foreach (var (testDuty, testIndex, shown) in new[] { (duty, index, curves), (aDuty, 0, aPlots) })
+{
+    var hidden = JsonSerializer.SerializeToElement(await Call("pumps/curves",
+        new { duty = testDuty, index = testIndex, showPreferredRegion = false }), json);
+    foreach (string output in new[] { "plots", "printPlots" })
+    {
+        var before = shown.GetProperty(output)[0].GetString()!;
+        var after = hidden.GetProperty(output)[0].GetString()!;
+        Check(before.Contains("Preferred region") && !after.Contains("Preferred region") &&
+            after.Contains("Rated D=") && after.Contains("Efficiency (%)") && after.Contains("BEP"),
+            $"The {output} legend should only drop the preferred region entry.");
+    }
+    Check(shown.GetProperty("pump").GetRawText() == hidden.GetProperty("pump").GetRawText() &&
+        shown.GetProperty("report").GetRawText() == hidden.GetProperty("report").GetRawText(),
+        "Changing preferred region visibility must not affect the selected rating or report values.");
+}
+var axisSamples = Path.Combine(directory, "axis-pdfs");
+Directory.CreateDirectory(axisSamples);
+foreach (var (units, language) in new[] { ("us", "zh"), ("us", "en"), ("metric", "zh"), ("metric", "en") })
+{
+    using var sample = (WorkbenchDownload)await Call("pumps/export-pdf",
+        new { duty, index, units, language }, save: true);
+    Check(IsPdf(sample), $"Missing {language}/{units} performance curve PDF.");
+    sample.Content.Position = 0;
+    using var destination = File.Create(Path.Combine(axisSamples, $"Curve-{units}-{language}.pdf"));
+    sample.Content.CopyTo(destination);
+}
+foreach (var (units, language) in new[] { ("metric", "en"), ("us", "zh") })
+{
+    using var sample = (WorkbenchDownload)await Call("pumps/export-pdf",
+        new { duty, index, units, language, showPreferredRegion = false }, save: true);
+    Check(IsPdf(sample), $"Missing {language}/{units} curve PDF with the preferred region hidden.");
+    sample.Content.Position = 0;
+    using var destination = File.Create(Path.Combine(axisSamples, $"Curve-{units}-{language}-no-region.pdf"));
+    sample.Content.CopyTo(destination);
+}
 using (var curve = (WorkbenchDownload)await Call("pumps/export-pdf", new { duty, index }, save: true))
+using (var cleanCurve = (WorkbenchDownload)await Call("pumps/export-pdf", new { duty, index, clean = true }, save: true))
+{
     Check(IsPdf(curve) && curve.Name == "Curve_XC50-200_2950RPM_V0.pdf", "Missing named curve PDF.");
+    CheckCleanPdf(curve, cleanCurve, directory, removedImages: 2);
+}
+foreach (bool clean in new[] { false, true })
+{
+    using var risen = (WorkbenchDownload)await Call("pumps/export-pdf",
+        new { duty, index, details = new { company = "大连瑞升" }, language = "zh", clean }, save: true);
+    Check(RisenPdfImages(risen).SequenceEqual(new[] { (1000, 618) }),
+        "RISEN curve PDFs must keep only the supplied RISEN logo, regardless of the clean setting.");
+    SaveRisenSample(risen, directory);
+}
 using (var package = (WorkbenchDownload)await Call("pumps/export-batch", new[] { new { duty, index }, new { duty, index } }, save: true))
 using (var zip = new ZipArchive(package.Content, ZipArchiveMode.Read))
     Check(zip.Entries.Count == 2 && zip.Entries.All(entry => entry.FullName.StartsWith("Curve/")) &&
         zip.Entries.Select(entry => entry.FullName).Distinct().Count() == 2, "Missing batch curves.");
+using (var package = (WorkbenchDownload)await Call("pumps/export-batch",
+    new[] { new { duty, index, clean = true } }, save: true))
+using (var zip = new ZipArchive(package.Content, ZipArchiveMode.Read))
+    Check(package.Name == "Curves_V0_Clean.zip" &&
+        zip.Entries.Single().FullName == "Curve/Curve_XC50-200_2950RPM_V0_Clean.pdf", "Missing clean curve ZIP.");
 
 var models = (string[])await Submit("pump-models", new { duty, index });
 const string model = "CZ50-200";
@@ -861,7 +1170,7 @@ var project = ((ProjectEntry[])await Submit("projects")).Single();
 routes = new OfflineRoutes(directory);
 var opened = (OfflineState)await Submit("open", new { id = project.Id });
 Check(opened.Rows.Single().Model == model, "Device-local project could not be reopened.");
-const string companyName = "\u5927\u8fde\u51ef\u4e50\u6cf5\u4e1a\u6709\u9650\u516c\u53f8";
+const string companyName = ReportBranding.CflCompany;
 await Change("project", ("I53", "HG20615"), ("K10", companyName));
 var projectOptions = (ParameterForm)await Submit("parameters", new { group = "project", row = 0 });
 var flangeField = projectOptions.Fields.Single(field => field.Address == "I53");
@@ -892,15 +1201,53 @@ foreach (var kind in new[] { "GA", "PID" })
 foreach (var output in finished.Files)
 {
     using var pdf = (WorkbenchDownload)await Call($"submissions/file/pdf?id={output.Id}", save: true);
+    using var clean = (WorkbenchDownload)await Call($"submissions/file/pdf?id={output.Id}&clean=true", save: true);
     using var dwg = (WorkbenchDownload)await Call($"submissions/file/dwg?id={output.Id}", save: true);
     Check(IsPdf(pdf) && dwg.Content.Length > 100, $"Missing {output.Kind} export.");
+    CheckCleanPdf(pdf, clean, directory);
 }
 using (var files = (WorkbenchDownload)await Call("submissions/pdf-batch?multiple=true", save: true))
 using (var zip = new ZipArchive(files.Content, ZipArchiveMode.Read))
     Check(zip.Entries.Select(entry => entry.FullName.Split('/')[0]).Order()
         .SequenceEqual(new[] { "GA", "PID", "SEC" }), "Missing drawing ZIP folders.");
+using (var files = (WorkbenchDownload)await Call("submissions/pdf-batch?multiple=true&clean=true", save: true))
+using (var zip = new ZipArchive(files.Content, ZipArchiveMode.Read))
+    Check(files.Name == "Drawings_V0_Clean.zip" && zip.Entries.Select(entry => entry.FullName).Order()
+        .SequenceEqual(finished.Files.Select(file => file.Kind + "/" + file.Name + "_Clean.pdf").Order()),
+        "The clean drawing ZIP lost a folder, revision, or filename.");
 using (var xlsx = (WorkbenchDownload)await Call("submissions/file/xlsx", save: true))
     Check(xlsx.Content.Length > 200, "Missing project workbook export.");
+
+var baselineImages = new Dictionary<string, int>();
+foreach (var output in finished.Files)
+{
+    using var clean = (WorkbenchDownload)await Call($"submissions/file/pdf?id={output.Id}&clean=true", save: true);
+    baselineImages[output.Kind] = RisenPdfImages(clean).Length;
+}
+await Change("project", ("K10", "大连瑞升"));
+var companyField = ((ParameterForm)await Submit("parameters", new { group = "project", row = 0 }))
+    .Fields.Single(field => field.Address == "K10");
+Check(companyField.Value == ReportBranding.RisenCompany && companyField.StrictChoices &&
+    companyField.Choices.SequenceEqual(new[] { companyName, ReportBranding.RisenCompany }),
+    "The drawing company settings did not normalize the RISEN alias.");
+await Submit("calculate");
+var risenDrawings = (OfflineState)await Submit("generate", new { rows = new[] { 0 }, kinds = new[] { "GA", "SEC", "PID" } });
+Check(risenDrawings.Files.Length == 3, "Expected all three RISEN drawings.");
+foreach (var drawing in risenDrawings.Files)
+{
+    var sceneBody = (JsonElement)await Submit("scene", new { id = drawing.Id });
+    var drawingScene = sceneBody.Deserialize<PlotScene>(json)!;
+    Check(drawingScene.Risen && drawingScene.Items.Any(item => item.Text == ReportBranding.RisenCompany) &&
+        drawingScene.Items.All(item => item.Text != companyName), $"Incorrect company in the RISEN {drawing.Kind} title block.");
+    foreach (bool clean in new[] { false, true })
+    {
+        using var result = (WorkbenchDownload)await Call($"submissions/file/pdf?id={drawing.Id}&clean={clean}", save: true);
+        var images = RisenPdfImages(result);
+        Check(images.Length == baselineImages[drawing.Kind] + 1 && images.Count(image => image == (1000, 618)) == 1,
+            $"RISEN {drawing.Kind} should contain the RISEN title-block logo and no CFL watermark.");
+        SaveRisenSample(result, directory);
+    }
+}
 
 string fixture;
 using (var workbook = new XSSFWorkbook())
@@ -1014,6 +1361,62 @@ static bool IsPdf(WorkbenchDownload file)
 {
     Span<byte> prefix = stackalloc byte[5];
     return file.Content.Read(prefix) == prefix.Length && prefix.SequenceEqual("%PDF-"u8);
+}
+
+static (int Width, int Height)[] RisenPdfImages(WorkbenchDownload file)
+{
+    file.Content.Position = 0;
+    using var pdf = PdfSharp.Pdf.IO.PdfReader.Open(file.Content, PdfSharp.Pdf.IO.PdfDocumentOpenMode.Import);
+    var images = pdf.Pages[0].Elements.GetDictionary("/Resources")?.Elements.GetDictionary("/XObject");
+    if (images is null) return [];
+    return images.Elements.Keys
+        .Select(name => images.Elements.GetDictionary(name))
+        .Where(image => image?.Elements.GetName("/Subtype") == "/Image")
+        .Select(image => (image!.Elements.GetInteger("/Width"), image!.Elements.GetInteger("/Height")))
+        .ToArray();
+}
+
+static void SaveRisenSample(WorkbenchDownload file, string directory)
+{
+    var samples = Path.Combine(directory, "risen-pdfs");
+    Directory.CreateDirectory(samples);
+    file.Content.Position = 0;
+    using var sample = File.Create(Path.Combine(samples, file.Name));
+    file.Content.CopyTo(sample);
+}
+
+static void CheckCleanPdf(WorkbenchDownload standard, WorkbenchDownload clean, string directory, int removedImages = 1)
+{
+    int CountResources(PdfSharp.Pdf.PdfPage page, string key) =>
+        page.Elements.GetDictionary("/Resources")?.Elements.GetDictionary(key)?.Elements.Count ?? 0;
+
+    Check(IsPdf(clean) && clean.Name == Path.GetFileNameWithoutExtension(standard.Name) + "_Clean.pdf",
+        "The clean PDF filename did not preserve the original revision.");
+    standard.Content.Position = clean.Content.Position = 0;
+    using (var original = PdfSharp.Pdf.IO.PdfReader.Open(standard.Content, PdfSharp.Pdf.IO.PdfDocumentOpenMode.Import))
+    using (var variant = PdfSharp.Pdf.IO.PdfReader.Open(clean.Content, PdfSharp.Pdf.IO.PdfDocumentOpenMode.Import))
+    {
+        Check(original.PageCount == variant.PageCount, $"{clean.Name} changed the number of sheets.");
+        for (int i = 0; i < original.PageCount; i++)
+        {
+            var source = original.Pages[i];
+            var result = variant.Pages[i];
+            int images = CountResources(result, "/XObject");
+            Check(CountResources(source, "/XObject") == images + removedImages &&
+                CountResources(source, "/Font") == CountResources(result, "/Font") &&
+                source.Width == result.Width && source.Height == result.Height,
+                $"{clean.Name} did not remove exactly the expected branding images.");
+        }
+    }
+
+    string samples = Path.Combine(directory, "pdf-variants");
+    Directory.CreateDirectory(samples);
+    foreach (var file in new[] { standard, clean })
+    {
+        file.Content.Position = 0;
+        using var sample = File.Create(Path.Combine(samples, file.Name));
+        file.Content.CopyTo(sample);
+    }
 }
 
 static void Check(bool value, string message)

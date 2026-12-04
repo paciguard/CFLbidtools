@@ -2,9 +2,16 @@ using OxyPlot;
 using OxyPlot.Series;
 using PumpSelectionTools;
 
+internal static class PumpUnits
+{
+    internal const double GpmPerM3h = 1 / (0.003785411784 * 60);
+    internal const double FeetPerMeter = 1 / 0.3048;
+    internal const double HpPerKw = 1.34102209;
+}
+
 internal sealed record PumpReportMetrics(double HydraulicPower, double MotorMargin, double? PeakPower,
     double? ShutoffHead, double? BepFlow, double? McsfFlow, double? HeadRatio, double? Ns, double? Nss,
-    double? ViscosityCst, double[]? ViscosityFactors, bool MixedStages)
+    double? ViscosityCst, double[]? ViscosityFactors, bool MixedStages, double? SecondaryHead = null)
 {
     internal static PumpReportMetrics Read(PlotModel[] plots, PumpHit pump, PumpRequest duty, HydcalcSelection selection,
         double motorMargin)
