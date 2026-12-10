@@ -52,7 +52,12 @@ internal sealed class PumpCurvePdfLocale
             foreach (var axis in plot.Axes)
                 axis.Title = ChartText(axis.Title);
             foreach (var series in plot.Series)
-                series.Title = ChartText(series.Title);
+                series.Title = ChartText(series.Title switch
+                {
+                    "Efficiency (%) (manual)" => "Efficiency (%)",
+                    "Preferred region (est.)" => "Preferred region",
+                    _ => series.Title
+                });
         }
     }
 
@@ -66,7 +71,6 @@ internal sealed class PumpCurvePdfLocale
             "Flow (m3/h)" or "Flow (m³/h)" => "流量 (m³/h)",
             "Flow (US gpm)" => "流量 (US gpm)",
             "Efficiency (%)" => "效率 (%)",
-            "Efficiency (%) (manual)" => "效率 (%)（手动）",
             "NPSHr" => "必需汽蚀余量（NPSHr）",
             "NPSHr (m)" => "必需汽蚀余量 (m)",
             "NPSHr (ft)" => "必需汽蚀余量 (ft)",
@@ -74,8 +78,10 @@ internal sealed class PumpCurvePdfLocale
             "Power (kW)" => "轴功率 (kW)",
             "Power (hp)" => "轴功率 (hp)",
             "Preferred region" => "优选运行区",
-            "Preferred region (est.)" => "优选运行区（估算）",
             "MCSF" => "最小连续稳定流量",
+            PumpSelectionTools.CurveFlowLimit.MsdWater => "最小连续稳定流量（水）",
+            PumpSelectionTools.CurveFlowLimit.AhlstarWater => "最小连续流量（水）",
+            PumpSelectionTools.HydcalcSelectionPlotter.NpshrStartGuide => "NPSHr 起点（参考）",
             "BEP" => "最佳效率点",
             "Duty point 2" => "工况点 2",
             _ => null

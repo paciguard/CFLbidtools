@@ -136,13 +136,13 @@ namespace ZTools.Engine {
             // Normalized rule line 55
             @savename = @xlsheet.Range[Vb.Cat("R", @i)].Value2;
             // Normalized rule line 56
-            @shebeimingcheng = @xlsheet.Range[Vb.Cat("D", @i)].Value2;
+            @shebeimingcheng = OptionalDrawingText(@xlsheet.Range[Vb.Cat("D", @i)].Value2);
             // Normalized rule line 57
-            @yonghudingdanhao = @xlsheet.Range[Vb.Cat("C", 9)].Value2;
+            @yonghudingdanhao = OptionalDrawingText(@xlsheet.Range[Vb.Cat("C", 9)].Value2);
             // Normalized rule line 58
-            @xiangmumingcheng = @xlsheet.Range[Vb.Cat("C", 8)].Value2;
+            @xiangmumingcheng = OptionalDrawingText(@xlsheet.Range[Vb.Cat("C", 8)].Value2);
             // Normalized rule line 59
-            @yonghumingcheng = @xlsheet.Range[Vb.Cat("C", 7)].Value2;
+            @yonghumingcheng = OptionalDrawingText(@xlsheet.Range[Vb.Cat("C", 7)].Value2);
             // Normalized rule line 60
             @gongsimingcheng = @xlsheet2.Range[Vb.Cat("K", 10)].Value2;
             // Normalized rule line 61
@@ -439,7 +439,7 @@ namespace ZTools.Engine {
                                 // Normalized rule line 263
                             } else if (Vb.Bool(Vb.Eq(case6, "DINGDANHAO_SULZER"))) {
                                 // Normalized rule line 265
-                                @attrib.TextString = Vb.Text(@xlsheet.Range[Vb.Cat("C", 10)].Value2);
+                                @attrib.TextString = OptionalDrawingText(@xlsheet.Range[Vb.Cat("C", 10)].Value2);
                                 // Normalized rule line 266
                             } else if (Vb.Bool(Vb.Eq(case6, "CAILIAODAIMA"))) {
                                 // Normalized rule line 268
@@ -455,11 +455,11 @@ namespace ZTools.Engine {
                                 // Normalized rule line 279
                             } else if (Vb.Bool(Vb.Eq(case6, "DESIGN"))) {
                                 // Normalized rule line 281
-                                @attrib.TextString = Vb.Text(@xlsheet.Range[Vb.Cat("C", 4)].Value2);
+                                @attrib.TextString = OptionalDrawingText(@xlsheet.Range[Vb.Cat("C", 4)].Value2);
                                 // Normalized rule line 282
                             } else if (Vb.Bool(Vb.Eq(case6, "CHECK"))) {
                                 // Normalized rule line 284
-                                @attrib.TextString = Vb.Text(@xlsheet.Range[Vb.Cat("C", 5)].Value2);
+                                @attrib.TextString = OptionalDrawingText(@xlsheet.Range[Vb.Cat("C", 5)].Value2);
                                 // Normalized rule line 285
                             } else if (Vb.Bool(Vb.Eq(case6, "COMPANY"))) {
                                 // Normalized rule line 287

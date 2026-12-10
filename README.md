@@ -16,14 +16,17 @@ the notes or version. Build, Rebuild, and Publish compile the log into the
 workbench. The Windows installer and Android package use the same build targets.
 No separate version-log tool is needed.
 
-Add daily changes to [CHANGELOG.md](CHANGELOG.md) under `## Daily | YYYY-MM-DD`.
+Record every application adjustment in [CHANGELOG.md](CHANGELOG.md) under
+`## Daily | YYYY-MM-DD` as part of the change, including fixes, behavior changes,
+and source data updates.
 Only today's entry is in progress, using the Asia/Shanghai calendar date.
 Earlier daily entries appear as released in the history, even if no installer
 was produced. The date rolls over without requiring a rebuild.
 
-For a separately packaged release, update the version and increment the mobile build number in
-`build/WorkbenchVersion.props`, then add a section to [CHANGELOG.md](CHANGELOG.md)
-using `## version | YYYY-MM-DD | build | commit` and a bulleted list of changes.
+Once the fixes are complete and verified, bump the version and mobile build
+number in `build/WorkbenchVersion.props` when preparing to publish. Add a
+release section to [CHANGELOG.md](CHANGELOG.md) using
+`## version | YYYY-MM-DD | build | commit` with a summary of the verified daily changes.
 Leave the build and commit fields blank if unknown. Historical dates are from
 the recorded commits or archived APKs. Normal builds do not change version numbers.
 The separate source-revision table captures the Git history reachable from the
@@ -196,6 +199,13 @@ X-series selection applies the minimum stable flow at the rated speed and
 trimmed impeller diameter, using the same estimate as the MCSF line on the plot.
 The automatic selector retains a 10% margin over that estimated flow.
 
+For the exact X 80-250 (`OH_727`) and X 100-250 (`OH_673`) models at 50 Hz
+with two or unspecified motor poles, a blank speed can return the HydCalc
+reference option at 2975 rpm when 2950 rpm cannot reach the required head
+with the maximum impeller.
+The app flags that speed for verification. Explicit speeds, flow limits and
+the NPSH check still apply.
+
 The 51 HDD and KBB drawings are grouped under `XDB` in selection and the curve
 library. The edited BB2 register supplies the curve number prefix, with BB2
 serials 267 through 317 appended in register order. Pump sizes, previous curve
@@ -300,6 +310,28 @@ The scan PDF is not bundled. To regenerate the resource, run
 `scripts/import-sm-curves.py` with the SM PDF, the bundled `CurveNumbers.json`,
 and `vendor/PumpSelectionTools/Resources/Hydcalc/SMCurves.json` as output.
 `--overlay-dir` generates review images showing the sampled curves on each scan.
+
+**Minimum continuous flow.** A stored curve-specific MCSF takes priority. For verified
+Sulzer MSD/MSD2 product-manual sheets at printed speed, the first flow of the applicable
+published inlet NPSHr trace is the MCSF on water (MSD, Sept 2018, PDF pp. 14 and 462,
+E01A; MSD2, Aug 2018, pp. 12 and 309, E01). Use a shared sheet trace when specified.
+At an intermediate diameter use the start of the two traces' common flow domain; do
+not extrapolate, multiply by stage count, or substitute an affinity-estimated trace.
+A lower limit requires Sulzer Engineering review. Neither the suction margin nor a
+thermal limit for the actual liquid is established by this water-curve rule.
+
+The [Sulzer AHLSTAR manual](https://manualzz.com/doc/23783020/sulzer-ahlstar-process-pumps-user-manual)
+(N14800, section 5) identifies the NPSHr start as the minimum **continuous** flow.
+Apply that convention only to indexed APP/EPP/NPP/WPP sheets at printed speed;
+do not label this as a separately measured stability or thermal limit.
+Other curves without a supported rule retain an NPSHr-start reference, not an OEM limit.
+[Flowserve LPNV](https://www.flowserve.com/sites/default/files/dam/ve4gy04km3/puiom87900031_en_a4.pdf#page=16)
+specifies a datasheet lookup. [EBARA EVMU](https://www.pumpsebara.com/wp-content/uploads/EVMU-EVMUG_iom.pdf#page=7)
+tabulates model-specific cooling/lubrication minima. [Goulds 3600](https://www.gouldspumps.com/ittgp/medialibrary/goulds/website/Products/3600/InstallationOperationMaintenance_3600_en.pdf?ext=.pdf)
+distinguishes rated operating limits from the thermal minimum, and
+[KSB](https://www.ksb.com/en-global/centrifugal-pump-lexicon/article/operating-behaviour-1118222)
+describes low-flow instability as design dependent. None supplies a generic percentage
+to subtract from the start of a different manufacturer's NPSHr trace.
 
 AHLSTAR A 23-40 uses the digitized K50551 head and shaft-power traces from
 page 21 of `ahlstar_performance_curves.pdf` (2950 rpm) for normal selection
@@ -443,6 +475,15 @@ the appropriate release signing credentials.
 It contains the portable engine, templates, and drawing viewer used by this
 workbench. The web adaptations are confined to this copy. The pump module
 uses the desktop hydraulic and selection source with a portable workbook reader.
+
+Select XO, XAO, or XEO to check a digitized catalog duty at the printed
+50 Hz or 60 Hz speed. These curves are verification estimates and are not
+included in the unfiltered pump search. The curve library retains the original
+sheet numbers and reports the comparisons where both frequencies can be matched.
+The embedded data is generated with
+`node scripts/import-xo-traces.mjs <ZoCurves.json> <review directory> <XoCurves.json>`,
+using the catalog index and the reviewed trace JSON. The input index is separate
+from the new XO resource so regenerating the original ZO index cannot replace it.
 
 `browser-smoke.mjs` exercises both modules, the transfer checks, and
 phone-sized layouts against the loopback preview. It requires the Playwright

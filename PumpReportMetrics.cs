@@ -11,7 +11,8 @@ internal static class PumpUnits
 
 internal sealed record PumpReportMetrics(double HydraulicPower, double MotorMargin, double? PeakPower,
     double? ShutoffHead, double? BepFlow, double? McsfFlow, double? HeadRatio, double? Ns, double? Nss,
-    double? ViscosityCst, double[]? ViscosityFactors, bool MixedStages, double? SecondaryHead = null)
+    double? ViscosityCst, double[]? ViscosityFactors, bool MixedStages, double? SecondaryHead = null,
+    double? NpshrStartReferenceFlow = null, double? ManualWaterMinimumFlow = null)
 {
     internal static PumpReportMetrics Read(PlotModel[] plots, PumpHit pump, PumpRequest duty, HydcalcSelection selection,
         double motorMargin)
@@ -19,7 +20,9 @@ internal sealed record PumpReportMetrics(double HydraulicPower, double MotorMarg
         var head = plots[0].Series.OfType<LineSeries>();
         var rated = head.First(series => series.Title.StartsWith("Rated D=", StringComparison.Ordinal));
         var maximum = head.FirstOrDefault(series => series.Title.StartsWith("Maximum D=", StringComparison.Ordinal)) ?? rated;
-        var mcsf = head.FirstOrDefault(series => series.Title == "MCSF");
+        var mcsf = head.FirstOrDefault(series => series.Title is CurveFlowLimit.Catalog or CurveFlowLimit.MsdWater);
+        var waterMinimum = head.FirstOrDefault(series => series.Title is CurveFlowLimit.MsdWater or CurveFlowLimit.AhlstarWater);
+        var referenceGuide = head.FirstOrDefault(series => series.Title == HydcalcSelectionPlotter.NpshrStartGuide);
         var bep = plots[0].Series.OfType<ScatterSeries>().FirstOrDefault(series => series.Title == "BEP")?
             .Points.FirstOrDefault();
         var npsh = plots[1].Series.OfType<LineSeries>().First(series => series.Title == "NPSHr");
@@ -40,10 +43,11 @@ internal sealed record PumpReportMetrics(double HydraulicPower, double MotorMarg
         return new(duty.Density * 9.81 * duty.Flow * pump.Head / 3600000, motorMargin,
             power.Points.Where(point => Valid(point) && point.Y > 0).Select(point => (double?)point.Y).Max(),
             Interpolate(rated.Points, 0), bep?.X,
-            selection.PdfReference?.MinimumFlowM3h ?? (mcsf is null ? null : Intersect(rated.Points, mcsf.Points)),
+            mcsf?.Tag as double?,
             maxHead is > 0 ? 100 * pump.Head / maxHead : null, ns, nss,
             duty.ViscosityCp.HasValue ? selection.ViscosityCst : null,
-            factors is { } f ? [f.Flow, f.Head, f.Efficiency, f.Npsh] : null, selection.SuctionCurve != null);
+            factors is { } f ? [f.Flow, f.Head, f.Efficiency, f.Npsh] : null, selection.SuctionCurve != null,
+            NpshrStartReferenceFlow: referenceGuide?.Tag as double?, ManualWaterMinimumFlow: waterMinimum?.Tag as double?);
     }
 
     private static bool Valid(DataPoint p) => double.IsFinite(p.X) && double.IsFinite(p.Y);
@@ -63,32 +67,4 @@ internal sealed record PumpReportMetrics(double HydraulicPower, double MotorMarg
         return null;
     }
 
-    private static double? Intersect(IList<DataPoint> curve, IList<DataPoint> boundary)
-    {
-        for (var i = 1; i < curve.Count; i++)
-        {
-            var a = curve[i - 1];
-            var b = curve[i];
-            if (!Valid(a) || !Valid(b)) continue;
-            for (var j = 1; j < boundary.Count; j++)
-            {
-                var c = boundary[j - 1];
-                var d = boundary[j];
-                if (!Valid(c) || !Valid(d)) continue;
-                var rx = b.X - a.X;
-                var ry = b.Y - a.Y;
-                var sx = d.X - c.X;
-                var sy = d.Y - c.Y;
-                var cross = rx * sy - ry * sx;
-                if (Math.Abs(cross) < 1e-12) continue;
-                var dx = c.X - a.X;
-                var dy = c.Y - a.Y;
-                var t = (dx * sy - dy * sx) / cross;
-                var u = (dx * ry - dy * rx) / cross;
-                if (t >= -1e-9 && t <= 1 + 1e-9 && u >= -1e-9 && u <= 1 + 1e-9)
-                    return a.X + t * rx;
-            }
-        }
-        return null;
-    }
 }

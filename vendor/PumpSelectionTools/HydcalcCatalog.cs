@@ -20,7 +20,9 @@ namespace PumpSelectionTools
             { "CD", 2 }, { "CD8", 2 }, { "CZ", 1 }, { "GSG", 1 },
             { "MB", 1 }, { "MC", 1 }, { "MD", 1 }, { "MSD", 1 },
             { "MSD-D", 2 }, { "MSD-DD", 2 }, { "OHH", 1 },
-            { "SMN", 2 }, { "SM", 2 }, { "TTMC", 1 }, { "VCR8", 1 }, { "Z", 1 }
+            { "MSD2", 1 }, { "MSD2-D", 2 },
+            { "SMN", 2 }, { "SM", 2 }, { "TTMC", 1 }, { "VCR8", 1 }, { "Z", 1 },
+            { "XO", 1 }, { "XAO", 1 }, { "XEO", 1 }
         };
 
         private static readonly Dictionary<string, string[]> ApiTypes = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase)
@@ -32,6 +34,7 @@ namespace PumpSelectionTools
             { "GSG", new[] { "BB5" } },
             { "MB", new[] { "BB4" } }, { "MC", new[] { "BB4" } }, { "MD", new[] { "BB4" } },
             { "MSD", new[] { "BB3" } }, { "MSD-D", new[] { "BB3" } }, { "MSD-DD", new[] { "BB3" } },
+            { "MSD2", new[] { "BB3" } }, { "MSD2-D", new[] { "BB3" } },
             { "SCSK", new[] { "BB3" } },
             { "OHH", new[] { "OH2" } }, { "SMN", new[] { "BB1" } }, { "SM", new[] { "BB1" } },
             { "TTMC", new[] { "VS6" } }, { "VCR8", new[] { "VS6", "VS1" } },

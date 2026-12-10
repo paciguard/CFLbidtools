@@ -12,13 +12,39 @@ namespace PumpSelectionTools
         {
             foreach (var line in model.Series.OfType<LineSeries>())
             {
-                if (line.Title == "MCSF") continue;
-                Smooth(line.Points, digitizedNpshDutyFlow);
+                if (HydcalcSelectionPlotter.IsFlowGuide(line.Title)) continue;
+                Smooth(line.Points, digitizedNpshDutyFlow is double duty ?
+                    segment => FitDigitized(segment, 64, new[] { duty }) : null);
                 if (line is AreaSeries area) Smooth(area.Points2, null);
             }
         }
 
-        private static void Smooth(List<DataPoint> points, double? digitizedNpshDutyFlow)
+        public static void FitDigitizedLine(LineSeries line, bool bridgeEfficiencyGaps, params double[] anchors)
+        {
+            if (bridgeEfficiencyGaps) BridgeEfficiencyGaps(line.Points);
+            Smooth(line.Points, segment => FitDigitized(segment, 32, anchors, roundJoins: true));
+            if (line is AreaSeries area) Smooth(area.Points2, segment => FitDigitized(segment, 32, anchors, roundJoins: true));
+        }
+
+        private static void BridgeEfficiencyGaps(List<DataPoint> points)
+        {
+            int first = points.FindIndex(Valid), last = points.FindLastIndex(Valid);
+            if (first < 0 || first == last) return;
+            // Only bridge a short internal break between comparable contour estimates.
+            double maxSpan = (points[last].X - points[first].X) * .12;
+            for (int i = last - 1; i > first;)
+            {
+                if (Valid(points[i])) { i--; continue; }
+                int right = i + 1;
+                while (!Valid(points[i])) i--;
+                var a = points[i];
+                var b = points[right];
+                if (b.X > a.X && b.X - a.X <= maxSpan && Math.Abs(a.Y - b.Y) <= 6)
+                    points.RemoveRange(i + 1, right - i - 1);
+            }
+        }
+
+        private static void Smooth(List<DataPoint> points, Func<List<DataPoint>, List<DataPoint>> fit)
         {
             var smoothed = new List<DataPoint>(points.Count);
             for (int start = 0; start < points.Count;)
@@ -33,8 +59,7 @@ namespace PumpSelectionTools
                 var segment = points.GetRange(start, end - start);
                 if (segment.Count >= 3 && segment.Zip(segment.Skip(1), (a, b) => b.X > a.X).All(increasing => increasing))
                 {
-                    if (digitizedNpshDutyFlow is double duty && segment.Count >= 7)
-                        segment = FitDigitizedNpsh(segment, duty);
+                    if (fit != null && segment.Count >= 7) segment = fit(segment);
                     AddSpline(smoothed, segment);
                 }
                 else smoothed.AddRange(segment);
@@ -44,36 +69,67 @@ namespace PumpSelectionTools
             points.AddRange(smoothed);
         }
 
-        private static List<DataPoint> FitDigitizedNpsh(List<DataPoint> raw, double duty)
+        private static List<DataPoint> FitDigitized(List<DataPoint> raw, int filterDivisions, double[] anchorFlows,
+            bool roundJoins = false)
         {
             const int intervals = 64;
             double first = raw[0].X, last = raw[^1].X, step = (last - first) / intervals;
+            double window = (last - first) / filterDivisions;
             double minimum = raw.Min(point => point.Y), maximum = raw.Max(point => point.Y);
+            var profile = raw;
+            if (roundJoins)
+            {
+                // Uniform samples on the same straight segment are not independent measurements.
+                // Fit the changes of slope first, so the sampling grid does not force sharp corners.
+                var knots = new List<DataPoint> { raw[0] };
+                for (int i = 1; i < raw.Count - 1; i++)
+                {
+                    var a = knots[^1];
+                    var b = raw[i];
+                    var c = raw[i + 1];
+                    double y = a.Y + (c.Y - a.Y) * ((b.X - a.X) / (c.X - a.X));
+                    if (Math.Abs(b.Y - y) > 1e-9 * Math.Max(1, maximum - minimum))
+                        knots.Add(b);
+                }
+                knots.Add(raw[^1]);
+                profile = new List<DataPoint>();
+                AddSpline(profile, knots, subdivisions: 16);
+            }
             double Filter(double q)
             {
-                // Median removes isolated raster spikes; a short weighted fit softens the source handoff.
-                double h = Math.Min(step, Math.Min(q - first, last - q) / 3);
+                // Filter in flow space so extra samples near a contour crossing cannot bias the fit.
+                double h = Math.Min(window, Math.Min(q - first, last - q) / 3);
                 double Median(double x)
                 {
-                    double a = Sample(raw, x - 2 * h), b = Sample(raw, x), c = Sample(raw, x + 2 * h);
+                    double a = Sample(profile, x - 2 * h), b = Sample(profile, x), c = Sample(profile, x + 2 * h);
                     return Math.Max(Math.Min(a, b), Math.Min(Math.Max(a, b), c));
                 }
                 return (Median(q - h) + 2 * Median(q) + Median(q + h)) / 4;
             }
 
-            double radius = Math.Min(4 * step, Math.Min(duty - first, last - duty));
-            double dutyY = radius > 0 ? Sample(raw, duty) : 0;
-            double correction = radius > 0 ? dutyY - Filter(duty) : 0;
-            var fitted = new List<DataPoint>(intervals + 2) { raw[0] };
+            var pinned = anchorFlows.Where(q => q > first && q < last).Distinct().Order().ToArray();
+            var anchors = pinned.Select((q, i) =>
+            {
+                double previous = i == 0 ? first : pinned[i - 1];
+                double next = i == pinned.Length - 1 ? last : pinned[i + 1];
+                double radius = Math.Min(4 * window, Math.Min(q - previous, next - q));
+                double value = Sample(raw, q);
+                return (Flow: q, Value: value, Radius: radius, Correction: value - Filter(q));
+            }).ToArray();
+            var fitted = new List<DataPoint>(intervals + anchors.Length + 1) { raw[0] };
             for (int i = 1; i < intervals; i++)
             {
                 double q = first + i * step;
-                if (radius > 0 && Math.Abs(q - duty) < step * 1e-6) continue;
-                double weight = radius > 0 ? Math.Max(0, 1 - Math.Abs(q - duty) / radius) : 0;
-                double y = Filter(q) + correction * weight * weight * (3 - 2 * weight);
+                if (anchors.Any(anchor => Math.Abs(q - anchor.Flow) < step * 1e-6)) continue;
+                double y = Filter(q);
+                foreach (var anchor in anchors)
+                {
+                    double weight = Math.Max(0, 1 - Math.Abs(q - anchor.Flow) / anchor.Radius);
+                    y += anchor.Correction * weight * weight * (3 - 2 * weight);
+                }
                 fitted.Add(new DataPoint(q, Math.Clamp(y, minimum, maximum)));
             }
-            if (radius > 0) fitted.Add(new DataPoint(duty, dutyY));
+            fitted.AddRange(anchors.Select(anchor => new DataPoint(anchor.Flow, anchor.Value)));
             fitted.Add(raw[^1]);
             return fitted.OrderBy(point => point.X).ToList();
         }
@@ -92,7 +148,7 @@ namespace PumpSelectionTools
             return a.Y + (b.Y - a.Y) * Math.Clamp((q - a.X) / (b.X - a.X), 0, 1);
         }
 
-        private static void AddSpline(List<DataPoint> result, List<DataPoint> points)
+        private static void AddSpline(List<DataPoint> result, List<DataPoint> points, int subdivisions = 4)
         {
             var widths = new double[points.Count - 1];
             var slopes = new double[widths.Length];
@@ -117,9 +173,9 @@ namespace PumpSelectionTools
                 var a = points[i];
                 var b = points[i + 1];
                 result.Add(a);
-                for (int j = 1; j < 4; j++)
+                for (int j = 1; j < subdivisions; j++)
                 {
-                    double t = j / 4d, u = 1 - t;
+                    double t = (double)j / subdivisions, u = 1 - t;
                     double y = a.Y + t * t * (3 - 2 * t) * (b.Y - a.Y) +
                         t * u * widths[i] * (u * tangents[i] - t * tangents[i + 1]);
                     result.Add(new DataPoint(a.X + t * widths[i], Math.Clamp(y, Math.Min(a.Y, b.Y), Math.Max(a.Y, b.Y))));

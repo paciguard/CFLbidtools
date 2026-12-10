@@ -12,6 +12,10 @@ namespace PumpSelectionTools
     public static class HydcalcSelectionPlotter
     {
         public const string PreferredRegionTag = "PreferredRegion";
+        public const string NpshrStartGuide = "NPSHr start (ref.)";
+        public static bool IsFlowGuide(string title) =>
+            title is CurveFlowLimit.Catalog or CurveFlowLimit.MsdWater or CurveFlowLimit.AhlstarWater or NpshrStartGuide;
+        private static readonly OxyColor EfficiencyColor = OxyColors.Green;
 
         public static PlotModel[] Create(HydcalcSelection selection, double density, double? efficiencyOverride = null,
             double? dutyFlow = null, double? dutyHead = null, int? dutyRpm = null,
@@ -66,14 +70,17 @@ namespace PumpSelectionTools
             double npshLimit = npshCurve.Points.Last().FlowM3h * selection.Rpm / npshCurve.Rpm.Value *
                 (selection.Options.WithNpshCutting ? inletRatio : 1);
             double maxFlow = viscosity > 1 ? Math.Max(fullFlow, npshLimit) : fullFlow;
+            var inletStart = npshCurve.Points.FirstOrDefault(p => p.Npshr > 0 && double.IsFinite(p.Npshr));
+            var inletFlowScale = (double)selection.Rpm / npshCurve.Rpm.Value * (selection.Options.WithNpshCutting ? inletRatio : 1);
             var flows = Enumerable.Range(0, 241).Select(i => maxFlow * i / 240).Concat(new[] { selection.Flow, fullFlow * ratedScale })
+                .Concat(inletStart == null ? Array.Empty<double>() : new[] { inletStart.FlowM3h * inletFlowScale })
                 .GroupBy(q => Math.Round(q, 9)).Select(g => g.Any(q => q == selection.Flow) ? selection.Flow : g.First()).OrderBy(q => q).ToArray();
             var hRated = new LineSeries { Title = "Rated D=" + (selection.DiameterRatio * selection.Curve.MaxDiameterMm.Value).ToString("0.#") + " mm", Color = OxyColors.Blue, StrokeThickness = 3 };
             var hMax = new LineSeries { Title = "Maximum D=" + selection.Curve.MaxDiameterMm.Value.ToString("0.#") + " mm", Color = OxyColors.Black, LineStyle = LineStyle.Solid, StrokeThickness = 2 };
             var hMin = new LineSeries { Title = "Minimum diameter", Color = OxyColors.Gray, LineStyle = LineStyle.Solid, StrokeThickness = 2 };
             var nRated = new LineSeries { Title = "NPSHr", Color = OxyColors.Blue };
             var pRated = new LineSeries { Title = "Shaft power", Color = OxyColors.Blue };
-            var efficiencyCurve = new LineSeries { Title = "Efficiency (%)", Color = OxyColors.Green,
+            var efficiencyCurve = new LineSeries { Title = "Efficiency (%)", Color = EfficiencyColor,
                 YAxisKey = "Efficiency", StrokeThickness = 2 };
             double minimum = HydcalcSizing.MinimumTrimRatio(selection.Curve, selection.SuctionCurve, firstStageRatio);
             bool canTrim = minimum < 1;
@@ -84,7 +91,7 @@ namespace PumpSelectionTools
                 double h, e, n;
                 HydcalcSizing.TryEvaluate(selection.Curve, selection.SuctionCurve, selection.Stages, selection.Rpm,
                     selection.DiameterRatio, flow, selection.Options, out h, out e, out n, viscosity, firstStageRatio);
-                if (viscosity > 1)
+                if (viscosity > 1 || !double.IsFinite(n))
                     HydcalcSizing.TryNpshr(npshCurve, selection.Rpm, inletRatio,
                         flow, selection.Options, viscosity, out n);
                 double ratedHead;
@@ -152,15 +159,14 @@ namespace PumpSelectionTools
                     string.Equals(r.PumpSize.Trim(), selection.Property.Field(1).Trim(), StringComparison.OrdinalIgnoreCase) && r.MinFlow > 0);
                 if (row != null) mcsfBase = row.MinimumStableFlowAt(selection.Rpm);
             }
-            else
-            {
-                mcsfBase = HydcalcSizing.NativeMinimumFlow(npshCurve, selection.Rpm, 1, selection.Options) ?? double.NaN;
-            }
-            if (!double.IsNaN(mcsfBase))
+            if (double.IsFinite(mcsfBase))
                 AddMcsfCurve(head, minimum, mcsfBase,
-                    ratio => isZ || selection.Options.WithNpshCutting ? ratio : 1.0,
+                    ratio => ratio,
                     (ratio, q) => { double h; return HydcalcSizing.TryHead(selection.Curve, selection.SuctionCurve,
-                        selection.Stages, selection.Rpm, ratio, q, out h, viscosity, firstStageRatio) ? (double?)h : null; });
+                        selection.Stages, selection.Rpm, ratio, q, out h, viscosity, firstStageRatio) ? (double?)h : null; },
+                    selection.DiameterRatio);
+            else
+                AddNpshrStartGuide(head, nRated);
             if (canTrim)
             {
                 LabelDiameter(head, hMax, "Max", selection.Curve.MaxDiameterMm.Value);
@@ -183,7 +189,11 @@ namespace PumpSelectionTools
             var rated = reference.Samples(selection.Curve, selection.Rpm, diameter, selection.Flow, viscosity);
             var maximum = reference.Samples(selection.Curve, selection.Rpm, reference.MaxDiameter, selection.Flow, viscosity);
             var minimum = reference.Samples(selection.Curve, selection.Rpm, reference.MinDiameter, selection.Flow, viscosity);
-            var bep = Best(rated);
+            bool xoPlot = reference.VerificationOnly && ZoCatalog.NormalizeFamily(selection.Curve.Family) != null;
+            PdfTrimSample[] Performance(PdfTrimSample[] samples) =>
+                xoPlot ? XoPlotPerformance(samples, reference.EfficiencyContours) : samples;
+            var performance = Performance(rated);
+            var bep = xoPlot ? InteriorPlotPeak(performance) : Best(rated);
             LineSeries Line(PlotModel plot, string title, OxyColor color, IEnumerable<PdfTrimSample> samples,
                 Func<PdfTrimSample, double?> value, double thickness = 2, string axis = null)
             {
@@ -195,10 +205,10 @@ namespace PumpSelectionTools
             var hMax = Line(head, $"Maximum D={reference.MaxDiameter:0.#} mm", OxyColors.Black, maximum, p => p.Head);
             var hMin = Line(head, $"Minimum D={reference.MinDiameter:0.#} mm", OxyColors.Gray, minimum, p => p.Head);
             var hRated = Line(head, $"Rated D={diameter:0.#} mm", OxyColors.Blue, rated, p => p.Head, 3);
-            Line(head, "Efficiency (%)", OxyColors.Green, rated, p => p.Efficiency is > 0 and <= 100 ? p.Efficiency : null,
+            Line(head, "Efficiency (%)", EfficiencyColor, performance, p => p.Efficiency is > 0 and <= 100 ? p.Efficiency : null,
                 axis: "Efficiency");
-            Line(npsh, "NPSHr", OxyColors.Blue, rated, p => p.Npshr);
-            Line(power, "Shaft power", OxyColors.Blue, rated, p => p.WaterPower * density / 1000);
+            var nRated = Line(npsh, "NPSHr", OxyColors.Blue, rated, p => p.Npshr);
+            Line(power, "Shaft power", OxyColors.Blue, performance, p => p.WaterPower * density / 1000);
             var trimEstimated = reference.HasTrimEstimate(diameter);
             head.Subtitle += $" / digitized at {reference.Rpm} rpm" +
                 (trimEstimated ? " / estimated trim" :
@@ -222,8 +232,8 @@ namespace PumpSelectionTools
             AddConvertedAxis(npsh, 3.280839895, "NPSHr (ft)");
             AddConvertedAxis(power, 1.34102209, "Power (hp)");
 
-            var maxBep = Best(maximum).Flow;
-            var minBep = Best(minimum).Flow;
+            var maxBep = xoPlot ? InteriorPlotPeak(Performance(maximum)).Flow : Best(maximum).Flow;
+            var minBep = xoPlot ? InteriorPlotPeak(Performance(minimum)).Flow : Best(minimum).Flow;
             if (maxBep > 0 && minBep > 0 && preferredMin >= 0 && preferredMax > preferredMin)
             {
                 var maxAt = reference.Sampler(selection.Curve, selection.Rpm, reference.MaxDiameter, viscosity, out _);
@@ -245,22 +255,112 @@ namespace PumpSelectionTools
             LabelDiameter(head, hMax, "Max", reference.MaxDiameter);
             LabelDiameter(head, hMin, "Min", reference.MinDiameter);
             LabelDiameter(head, hRated, "Rated", diameter);
-            if (reference.MinimumFlowM3h is double cut)
+            if (reference.FlowLimitAt(selection.Rpm, diameter) is { } limit)
             {
+                double cut = limit.Flow;
                 var bottom = reference.Sample(selection.Curve, selection.Rpm, reference.MinDiameter, cut, viscosity);
                 var top = reference.Sample(selection.Curve, selection.Rpm, reference.MaxDiameter, cut, viscosity);
-                if (bottom.Head is double lower && top.Head is double upper)
-                {
-                    var mcsf = new LineSeries { Title = "MCSF", Color = OxyColors.Red, LineStyle = LineStyle.Dash };
-                    mcsf.Points.Add(new DataPoint(cut, lower));
-                    mcsf.Points.Add(new DataPoint(cut, upper));
-                    head.Series.Add(mcsf);
-                }
+                AddFlowGuide(head, limit.Label, cut, bottom.Head, top.Head);
             }
+            else AddNpshrStartGuide(head, nRated);
             if (bep.Head is double h) AddBepMarker(head, bep.Flow, h);
             AddDutyMarker(head, selection.Flow, selection.Head);
             AddDutyMarker(npsh, selection.Flow, selection.Npshr);
             AddDutyMarker(power, selection.Flow, selection.PowerKw);
+        }
+
+        // Plot-only: intersect the rated head polyline with the sheet's labeled contours.
+        // A regular sampling grid can miss a crossing entirely, especially at the largest trim.
+        public static PdfTrimSample[] XoPlotPerformance(PdfTrimSample[] rated, PdfEfficiencyContour[] contours)
+        {
+            var points = new List<PdfTrimSample>();
+            for (int i = 0; i < rated.Length; i++)
+            {
+                var b = rated[i];
+                var a = i > 0 ? rated[i - 1] : default;
+                if (a.Head is > 0 && b.Head is > 0 && b.Flow > a.Flow)
+                {
+                    var crossings = new SortedDictionary<double, double>();
+                    double slope = (b.Head.Value - a.Head.Value) / (b.Flow - a.Flow);
+                    double Head(double q) => a.Head.Value + (q - a.Flow) * slope;
+                    void Add(double q, double eta)
+                    {
+                        if (q < a.Flow || q > b.Flow) return;
+                        if (!crossings.TryGetValue(q, out var old) || eta < old) crossings[q] = eta;
+                    }
+                    foreach (var contour in contours)
+                    {
+                        if (!(contour.Percent is > 0 and <= 100)) continue;
+                        for (int j = 1; j < contour.Points.Length; j++)
+                        {
+                            var u = contour.Points[j - 1];
+                            var v = contour.Points[j];
+                            if (Math.Max(u[0], v[0]) < a.Flow || Math.Min(u[0], v[0]) > b.Flow) continue;
+                            double du = u[1] - Head(u[0]), dv = v[1] - Head(v[0]);
+                            if (du == 0 && dv == 0)
+                            {
+                                Add(Math.Max(a.Flow, Math.Min(u[0], v[0])), contour.Percent);
+                                Add(Math.Min(b.Flow, Math.Max(u[0], v[0])), contour.Percent);
+                            }
+                            else if (Math.Sign(du) != Math.Sign(dv))
+                                Add(u[0] + (v[0] - u[0]) * du / (du - dv), contour.Percent);
+                        }
+                    }
+                    double tolerance = 1e-10 * Math.Max(1, b.Flow - a.Flow);
+                    foreach (var (q, eta) in crossings)
+                    {
+                        if (q <= a.Flow + tolerance)
+                        {
+                            if (points[^1].Efficiency == null) points[^1] = points[^1] with { Efficiency = eta };
+                        }
+                        else if (q >= b.Flow - tolerance)
+                        {
+                            if (b.Efficiency == null) b = b with { Efficiency = eta };
+                        }
+                        else if (q > points[^1].Flow + tolerance)
+                            points.Add(new PdfTrimSample(q, Head(q), null, eta, null, null));
+                    }
+                }
+                points.Add(b);
+            }
+
+            // Interpolate only between two supported efficiency values on a continuous head trace.
+            // No extrapolation beyond the outer anchors, and no bridging missing hydraulics.
+            int previous = -1;
+            for (int i = 0; i < points.Count; i++)
+            {
+                var b = points[i];
+                if (b.Head is not > 0) { previous = -1; continue; }
+                if (b.Efficiency is not (> 0 and <= 100)) continue;
+                if (previous >= 0 && i > previous + 1)
+                {
+                    var a = points[previous];
+                    for (int j = previous + 1; j < i; j++)
+                    {
+                        var p = points[j];
+                        double t = (p.Flow - a.Flow) / (b.Flow - a.Flow);
+                        points[j] = p with { Efficiency = a.Efficiency + t * (b.Efficiency - a.Efficiency) };
+                    }
+                }
+                previous = i;
+            }
+            return points.Select(p => p with { WaterPower = p.Flow > 0 && p.Head is > 0 && p.Efficiency is > 0
+                ? 9.81 * p.Flow * p.Head / (36 * p.Efficiency) : null }).ToArray();
+        }
+
+        private static PdfTrimSample InteriorPlotPeak(PdfTrimSample[] samples)
+        {
+            var peak = Best(samples);
+            if (peak.Efficiency is not double eta) return default;
+            int i = Array.IndexOf(samples, peak);
+            // Contour traces can end while efficiency is still rising. An endpoint is not a verified BEP.
+            bool LowerOnSide(int step)
+            {
+                for (int j = i + step; j >= 0 && j < samples.Length && samples[j].Efficiency is double value; j += step)
+                    if (value < eta - .01) return true;
+                return false;
+            }
+            return LowerOnSide(-1) && LowerOnSide(1) ? peak : default;
         }
 
         private static PdfTrimSample Best(IEnumerable<PdfTrimSample> samples) =>
@@ -337,22 +437,54 @@ namespace PumpSelectionTools
                 else model.Series.Insert(0, region);
             }
         }
+        private static void AddNpshrStartGuide(PlotModel head, LineSeries npsh)
+        {
+            foreach (var point in npsh.Points)
+                if (double.IsFinite(point.X) && point.X >= 0 && double.IsFinite(point.Y) && point.Y >= 0)
+                {
+                    AddFlowGuide(head, NpshrStartGuide, point.X);
+                    return;
+                }
+        }
+
+        private static void AddFlowGuide(PlotModel model, string title, double flow, double? low = null, double? high = null)
+        {
+            // A single trim (or a flow outside one head trace) has no two head endpoints.
+            // Use a chart-height guide, without extrapolating the pump head at that flow.
+            double bottom = 0, top;
+            if (low is > 0 && high is > 0 && Math.Abs(high.Value - low.Value) > 1e-8)
+                (bottom, top) = (Math.Min(low.Value, high.Value), Math.Max(low.Value, high.Value));
+            else
+                top = model.Series.OfType<LineSeries>().Where(s => s.Title?.StartsWith("Rated D=") == true)
+                    .SelectMany(s => s.Points).Where(p => double.IsFinite(p.Y)).Select(p => p.Y).DefaultIfEmpty(0).Max();
+            if (!(top > bottom)) return;
+            var line = new LineSeries { Title = title, Tag = flow, Color = OxyColors.Red,
+                LineStyle = title == NpshrStartGuide ? LineStyle.Dot : LineStyle.Dash, StrokeThickness = 2 };
+            line.Points.Add(new DataPoint(flow, bottom));
+            line.Points.Add(new DataPoint(flow, top));
+            model.Series.Add(line);
+        }
+
         public static void AddMcsfCurve(PlotModel model, double minRatio, double baseFlow,
-            Func<double, double> flowFactor, Func<double, double, double?> headAt)
+            Func<double, double> flowFactor, Func<double, double, double?> headAt, double ratedRatio = 1)
         {
             if (baseFlow < 0 || minRatio <= 0 || minRatio > 1) return;
             var line = new LineSeries { Title = "MCSF", Color = OxyColors.Red, LineStyle = LineStyle.Dash, StrokeThickness = 2 };
-            int valid = 0;
+            double ratedFlow = baseFlow * flowFactor(ratedRatio);
+            line.Tag = ratedFlow;
             for (int i = 0; i <= 40; i++)
             {
                 double ratio = minRatio + (1 - minRatio) * i / 40.0;
                 double q = baseFlow * flowFactor(ratio);
                 double? h = headAt(ratio, q);
                 if (h.HasValue && h.Value > 0 && !double.IsNaN(h.Value) && !double.IsInfinity(h.Value))
-                { line.Points.Add(new DataPoint(q, h.Value)); valid++; }
+                    line.Points.Add(new DataPoint(q, h.Value));
                 else line.Points.Add(DataPoint.Undefined);
             }
-            if (valid >= 2) model.Series.Add(line);
+            if (line.Points.Zip(line.Points.Skip(1), (a, b) => double.IsFinite(a.X) && double.IsFinite(b.X) &&
+                (Math.Abs(a.X - b.X) > 1e-8 || Math.Abs(a.Y - b.Y) > 1e-8)).Any(distinct => distinct))
+                model.Series.Add(line);
+            else AddFlowGuide(model, "MCSF", ratedFlow);
         }
         private static PlotModel Model(string title, string axis)
         {
@@ -380,7 +512,7 @@ namespace PumpSelectionTools
         {
             if (double.IsNaN(x) || double.IsInfinity(x) || double.IsNaN(y) || double.IsInfinity(y)) return;
             var marker = new ScatterSeries { Title = "BEP", MarkerType = MarkerType.Circle,
-                MarkerFill = OxyColors.Red, MarkerSize = 5 };
+                MarkerFill = EfficiencyColor, MarkerSize = 5 };
             marker.Points.Add(new ScatterPoint(x, y));
             model.Series.Add(marker);
         }

@@ -142,6 +142,7 @@
           <option value="en">English</option><option value="zh">中文</option>
         </select>
         <button id="batch-export" type="button">批量导出曲线</button>
+        <button id="batch-export-confirmed" type="button" disabled><i data-lucide="folder-down"></i> 导出已确认曲线</button>
         <button id="batch-transfer" type="button">批量提交资料</button>
       </div>
       <details id="batch-source" hidden><summary>原表参数</summary><ul id="batch-source-values"></ul></details>
@@ -174,7 +175,7 @@
           <div class="tools">
             <button id="confirm-pump" class="primary" type="button" title="保存到正在编辑的设备项" disabled><i data-lucide="check"></i> <span>确认选型</span></button>
             <button id="open-pump-model" type="button" hidden title="查看对应尺寸的参考装配"><i data-lucide="box"></i> 三维</button>
-            <label class="curve-display-option"><input id="show-preferred-region" type="checkbox" checked> 优选运行区</label>
+            <label class="curve-display-option"><input id="show-preferred-region" type="checkbox"> 优选运行区</label>
             <select class="curve-pdf-language" aria-label="曲线 PDF 语言" title="曲线 PDF 语言">
               <option value="en">English</option><option value="zh">中文</option>
             </select>

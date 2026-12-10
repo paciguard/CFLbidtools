@@ -7,7 +7,11 @@ using ZTools.Standalone;
 namespace ZTools.Offline;
 
 public sealed record EquipmentRow(int Index,string Tag,string Model,string Material,string Template,string List,bool ReviewPending=false);
-public sealed record InputField(string Sheet,string Address,string Label,string Value,string[] Choices,bool ReadOnly=false,bool StrictChoices=false);
+public sealed record InputField(string Sheet,string Address,string Label,string Value,string[] Choices,bool ReadOnly=false,bool StrictChoices=false)
+{
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyDictionary<string, string> ChoiceLabels { get; init; }
+}
 public sealed record ParameterForm(string Title,List<InputField> Fields);
 public sealed record InputChange(string Sheet,string Address,string Value);
 public sealed record ParameterChanges(string Group, int Row, InputChange[] Changes);
@@ -101,7 +105,7 @@ public sealed partial class OfflineProject
         needsCalculation=true;output=null;return State();
     }
     private static readonly (string Sheet, int Offset, int Start, int End)[] EquipmentRanges =
-        { ("input",21,4,31), ("PID",10,6,9), ("Sec-List",10,6,15), ("Utility",13,5,11), ("CFL-App",21,2,10) };
+        { ("input",21,4,31), ("PID",10,6,9), ("Sec-List",10,6,15), ("Utility",13,5,11), ("CFL-App",21,2,14) };
 
     static bool HasEquipment(WorkbookSession book, int index) =>
         !string.IsNullOrWhiteSpace(book.Cell("input", "N" + (21 + index))) ||
@@ -144,6 +148,12 @@ public sealed partial class OfflineProject
         var data = ((ExcelBook)b.Book).Data;
         bool fromSelection = MotorSelectionFlag(data, row, 1);
         bool fixedPower = MotorSelectionFlag(data, row, 7);
+        void GaOption(string column, string label, params (string Code, string Text)[] choices)
+        {
+            Field("CFL-App", column + row, label);
+            fields[^1] = fields[^1] with { StrictChoices = true, Choices = choices.Select(c => c.Code).ToArray(),
+                ChoiceLabels = choices.ToDictionary(c => c.Code, c => c.Text) };
+        }
         void Edition()
         {
             Field("input", "E" + row, "API 610 图纸版本");
@@ -159,7 +169,7 @@ public sealed partial class OfflineProject
         switch(group)
         {
             case "project":
-                title = "项目与计算设置";
+                title = "基本信息";
                 Field("input", "L12", "设计");
                 Field("input", "L13", "审核");
                 Field("Sheet1", "C6", "日期");
@@ -189,6 +199,13 @@ public sealed partial class OfflineProject
                 if (fromSelection)
                     fields[fields.FindIndex(field => field.Address == "R" + row)] =
                         fields.First(field => field.Address == "R" + row) with { ReadOnly = true };
+                break;
+            case "ga":
+                title = "GA 外形配置";
+                GaOption("K", "自吸形式", ("STANDARD", "非自吸"), ("Z", "带副叶轮自吸（Z）"));
+                GaOption("L", "泵体夹套", ("NONE", "无夹套"), ("J", "有夹套（J）"));
+                GaOption("M", "底座集液盘", ("F", "全幅集液盘（F）"), ("NF", "非全幅集液盘（NF）"));
+                GaOption("N", "中心线位置", ("CENTER", "居中（不偏置）"), ("OFF-L", "向左偏置（OFF-L）"), ("OFF-R", "向右偏置（OFF-R）"));
                 break;
             case "configuration":
                 title = "API 版本、轴承与方案";
@@ -238,7 +255,7 @@ public sealed partial class OfflineProject
                 if (frames.Length != 0) fields[^1] = fields[^1] with { Choices = frames };
                 Field("input", "S" + row, "制造商完整型号（可选）");
                 break;
-            case "pid":title="管仪参数";foreach(string col in new[]{"F","G","H","I"})Field("PID",col+(10+index),b.Cell("PID",col+"8"));foreach(string col in new[]{"Y","Z"})Field("input",col+(21+index),b.Cell("input",col+"19"));break;
+            case "pid":title="管仪参数";foreach(string col in new[]{"F","G","H","I"})Field("PID",col+(10+index),b.Cell("PID",col+"8"));foreach(string col in new[]{"Y","Z","AC"})Field("input",col+(21+index),b.Cell("input",col+"19"));break;
             case "materials":title="剖面与材料清单参数";foreach(string col in new[]{"F","G","H","I","J","K","L","M","N","O"})Field("Sec-List",col+(10+index),col=="O"?"轴承架材质（330.01 / 330.02 / 330.03；360.01 / 360.02）":b.Cell("Sec-List",col+"8"));break;
             case "utility":title="公用工程参数";foreach(string col in new[]{"E","F","G","H","I","J","K"})Field("Utility",col+(13+index),b.Cell("Utility",col+"12"));break;
             default:throw new ArgumentException("未知参数窗口。");
@@ -268,12 +285,18 @@ public sealed partial class OfflineProject
     {
         using var b = Book();
         var data = ((ExcelBook)b.Book).Data;
-        var groups = new[] { "equipment", "configuration", "motor", "pid", "materials" };
+        var groups = new[] { "equipment", "hydraulics", "configuration", "motor", "ga", "pid", "materials" };
         ParameterForm BatchForm(string group, int row)
         {
             var form = Parameters(group, row, b);
-            return group != "equipment" ? form : form with { Fields = form.Fields
-                .Where(field => new CellReference(field.Address).Col is 3 or 5 or 6 or 7 or 8 or 14 or 27).ToList() };
+            // Use the owning form for hydraulic validation and motor locks. The drain nozzle stays in piping.
+            return form with { Fields = form.Fields.Where(field => group switch
+            {
+                "equipment" => new CellReference(field.Address).Col is 3 or 5 or 6 or 7 or 8 or 9 or 10 or 14 or 23 or 27 or 29,
+                "pid" => field.Sheet == "PID",
+                "motor" => !field.Address.StartsWith('R'),
+                _ => true
+            }).ToList() };
         }
         return Enumerable.Range(0, 30).Where(row => HasEquipment(b, row)).Select(row => new
         {
@@ -288,8 +311,8 @@ public sealed partial class OfflineProject
 
     public object SaveBatchParameters(ParameterChanges[] items)
     {
-        if (items == null || items.Length > 180 || items.Any(item => item == null ||
-            item.Group is not ("equipment" or "configuration" or "motor" or "pid" or "materials" or "review")))
+        if (items == null || items.Length > 30 * 8 || items.Any(item => item == null ||
+            item.Group is not ("equipment" or "hydraulics" or "configuration" or "ga" or "motor" or "pid" or "materials" or "review")))
             throw new ArgumentException("无效的批量提交参数。");
         return SaveParameters(items);
     }
@@ -306,6 +329,7 @@ public sealed partial class OfflineProject
                 continue;
             }
             var allowed=Parameters(group,row,b).Fields.Where(f=>!f.ReadOnly).ToDictionary(f=>f.Sheet+"!"+f.Address);
+            if (group == "ga" && !HasEquipment(b, row)) throw new ArgumentException("请选择现有设备。");
             if(changes==null||changes.Any(c=>!allowed.ContainsKey(c.Sheet+"!"+c.Address)))throw new ArgumentException("参数不存在或为只读。");
             if (changes.Length > 0 && group != "project")
                 InvalidateDatasheetReview(((ExcelBook)b.Book).Data, 20 + row);
@@ -315,6 +339,15 @@ public sealed partial class OfflineProject
                 var target=new CellReference(c.Address);var current=((ExcelBook)b.Book).Data.GetSheet(c.Sheet).GetRow(target.Row)?.GetCell(target.Col);
                 if(current?.CellType==NPOI.SS.UserModel.CellType.Formula&&!(c.Sheet=="Sec-List"&&(target.Col==5||target.Col==13)))throw new InvalidOperationException("此单元格包含公式，请修改其输入参数："+c.Address);
                 var targetRange = ((ExcelBook)b.Book).Worksheets[c.Sheet].Range[c.Address];
+                if (group == "ga")
+                {
+                    var field = allowed[c.Sheet+"!"+c.Address];
+                    string code = c.Value?.Trim();
+                    if (!string.IsNullOrEmpty(code) && !field.Choices.Contains(code, StringComparer.Ordinal))
+                        throw new ArgumentException("无效的 GA 外形配置：" + field.Label);
+                    targetRange.Value2 = string.IsNullOrEmpty(code) ? null : code;
+                    continue;
+                }
                 if (group == "motor")
                 {
                     targetRange.Value2 = MotorValue(allowed[c.Sheet+"!"+c.Address], c.Value);

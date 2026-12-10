@@ -6,9 +6,12 @@
     <Compile Include="../../PumpResources.cs" Link="PumpResources.cs" />
     <EmbeddedResource Include="Resources/Hydcalc/*.txt" LogicalName="PumpSelectionTools.Hydcalc.%(Filename)%(Extension)" />
     <EmbeddedResource Include="Resources/Hydcalc/CurveNumbers.json" LogicalName="PumpSelectionTools.Hydcalc.CurveNumbers.json" />
+    <EmbeddedResource Include="Resources/Hydcalc/Z2950Traces.json" LogicalName="PumpSelectionTools.Hydcalc.Z2950Traces.json" />
     <EmbeddedResource Include="Resources/Hydcalc/BB2Curves.json" LogicalName="PumpSelectionTools.Hydcalc.BB2Curves.json" />
     <EmbeddedResource Include="Resources/Hydcalc/BB34Curves.json.gz" LogicalName="PumpSelectionTools.Hydcalc.BB34Curves.json.gz" />
+    <EmbeddedResource Include="Resources/Hydcalc/MsdSheets.json.gz" LogicalName="PumpSelectionTools.Hydcalc.MsdSheets.json.gz" />
     <EmbeddedResource Include="Resources/Hydcalc/SMCurves.json" LogicalName="PumpSelectionTools.Hydcalc.SMCurves.json" />
+    <EmbeddedResource Include="Resources/Hydcalc/XoCurves.json" LogicalName="PumpSelectionTools.Hydcalc.XoCurves.json" />
     <EmbeddedResource Include="Resources/Hydcalc/K50551-PDF21.json" LogicalName="PumpSelectionTools.Hydcalc.K50551-PDF21.json" />
     <EmbeddedResource Include="Resources/Hydcalc/BB3_418-PDF.json" LogicalName="PumpSelectionTools.Hydcalc.BB3_418-PDF.json" />
     <EmbeddedResource Include="Resources/Hydcalc/Ahlstar*.json" LogicalName="PumpSelectionTools.Hydcalc.%(Filename)%(Extension)" />

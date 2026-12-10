@@ -1,4 +1,4 @@
-const cacheName = 'cfl-workbench-82';
+const cacheName = 'cfl-workbench-87';
 const shell = ['/', '/workbench.css', '/workbench.js', '/lucide.min.js', '/app.webmanifest',
   '/favicon.ico', '/icon-192.png', '/icon-512.png', '/sdoc-assets/cfl-logo.jpg', '/pump-report.js', '/pdf-files.js',
   '/pump-batch.js', '/duty-units.js', '/mobile-offline.js', '/version-log.js', '/version-log.css', '/pump-model.css',

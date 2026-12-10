@@ -6,6 +6,13 @@ using System.Text.Json;
 
 namespace PumpSelectionTools
 {
+    public sealed record CurveFlowLimit(double Flow, string Label)
+    {
+        public const string Catalog = "MCSF";
+        public const string MsdWater = "MCSF (water)";
+        public const string AhlstarWater = "Min. flow (water)";
+    }
+
     public sealed record PdfTrimCurves(string SourceFile, int Page, string CurveNumber, int Rpm, PdfImpeller[] Impellers)
     {
         public const string AffinityEstimatedNpshr = "affinity-estimated";
@@ -19,12 +26,18 @@ namespace PumpSelectionTools
         public bool AllowViscosityCorrection { get; init; }
         public string SharedHydraulicApiType { get; init; }
         public double? MinimumFlowM3h { get; init; }
+        internal string WaterMinimumLabel { get; init; }
         public bool UsesPlottedEfficiency { get; init; }
+        public bool VerificationOnly { get; init; }
         public string SourceCurveNumber { get; init; }
         public double[][] SharedNpshr { get; init; } = Array.Empty<double[]>();
+        public PdfEfficiencyContour[] EfficiencyContours { get; init; } = Array.Empty<PdfEfficiencyContour>();
+        public double[][] UnresolvedHeadDiameters { get; init; } = Array.Empty<double[]>();
+        public double[][] UnresolvedNpshrDiameters { get; init; } = Array.Empty<double[]>();
 
         private static readonly Lazy<PdfTrimCurves> k50551 = new(() => Load("K50551-PDF21"));
-        private static readonly Lazy<PdfTrimCurves> bb3_418 = new(() => Load("BB3_418-PDF") with { AllowViscosityCorrection = true });
+        private static readonly Lazy<PdfTrimCurves> bb3_418 = new(() => Load("BB3_418-PDF") with
+            { AllowViscosityCorrection = true, WaterMinimumLabel = CurveFlowLimit.MsdWater });
 
         private static PdfTrimCurves Load(string resource)
         {
@@ -44,20 +57,54 @@ namespace PumpSelectionTools
         public double MinDiameter => Impellers.Min(impeller => impeller.DiameterMm);
         public double MaxDiameter => Impellers.Max(impeller => impeller.DiameterMm);
 
-        private static PdfImpeller[] Bracket(IEnumerable<PdfImpeller> traces, double diameter)
+        private static PdfImpeller[] Bracket(IEnumerable<PdfImpeller> traces, double diameter, double[][] unresolved = null)
         {
             var exact = traces.FirstOrDefault(candidate => Math.Abs(candidate.DiameterMm - diameter) < 1e-8);
             if (exact != null) return new[] { exact };
             var lower = traces.Where(candidate => candidate.DiameterMm <= diameter).MaxBy(candidate => candidate.DiameterMm);
             var upper = traces.Where(candidate => candidate.DiameterMm >= diameter).MinBy(candidate => candidate.DiameterMm);
-            return lower == null || upper == null ? Array.Empty<PdfImpeller>() : new[] { lower, upper };
+            return lower == null || upper == null || CrossesUnresolved(lower.DiameterMm, upper.DiameterMm, unresolved)
+                ? Array.Empty<PdfImpeller>() : new[] { lower, upper };
         }
 
+        private static bool CrossesUnresolved(double lower, double upper, double[][] unresolved) =>
+            unresolved?.Any(range => range[0] < upper && range[^1] > lower) == true;
+
         private PdfImpeller[] NpshrSources(double diameter) =>
-            Bracket(Impellers.Where(candidate => candidate.Npshr.Length > 0), diameter);
+            Bracket(Impellers.Where(candidate => candidate.Npshr.Length > 0), diameter, UnresolvedNpshrDiameters);
+
+        private PdfImpeller[] HeadSources(double diameter) => Bracket(Impellers, diameter, UnresolvedHeadDiameters);
+
+        public CurveFlowLimit FlowLimitAt(int rpm, double diameter)
+        {
+            if (MinimumFlowM3h is >= 0 and double stored && double.IsFinite(stored))
+                return new(stored, CurveFlowLimit.Catalog);
+            if (WaterMinimumLabel == null || rpm != Rpm || !double.IsFinite(diameter) ||
+                diameter < MinDiameter - 1e-8 || diameter > MaxDiameter + 1e-8) return null;
+
+            static bool Usable(double[][] trace) => trace.Length >= 2 &&
+                trace[0] is [> 0 and var q, > 0 and var n, ..] && double.IsFinite(q) && double.IsFinite(n) &&
+                trace[^1][0] > q;
+            if (SharedNpshr.Length > 0)
+                return Usable(SharedNpshr) ? new(SharedNpshr[0][0], WaterMinimumLabel) : null;
+            var pair = NpshrSources(diameter);
+            if (pair.Length == 0 || pair.Any(t => t.NpshrAffinitySourceDiameterMm.HasValue || !Usable(t.Npshr))) return null;
+            // Interpolated trims need support from both published NPSHr traces.
+            double start = pair.Max(t => t.Npshr[0][0]);
+            return start <= pair.Min(t => t.Npshr[^1][0]) ? new(start, WaterMinimumLabel) : null;
+        }
 
         public bool IsPublishedDiameter(double diameter) =>
             Impellers.Any(impeller => Math.Abs(impeller.DiameterMm - diameter) < 1e-8);
+
+        public double? CompanionDiameter(double diameter)
+        {
+            var pair = Bracket(Impellers, diameter);
+            if (pair.Length == 1) return pair[0].CompanionDiameterMm;
+            if (pair.Length != 2) return null;
+            return pair[0].CompanionDiameterMm + (pair[1].CompanionDiameterMm - pair[0].CompanionDiameterMm) *
+                ((diameter - pair[0].DiameterMm) / (pair[1].DiameterMm - pair[0].DiameterMm));
+        }
 
         public bool HasTrimEstimate(double diameter) => EstimateTrimPerformance && diameter < MaxDiameter - 1e-8;
 
@@ -115,10 +162,11 @@ namespace PumpSelectionTools
                 double upperDiameter = traces[i].DiameterMm;
                 var rawHead = AtFlow(traces[i].Head, flow / speed) * speed * speed * StageMultiplier;
                 var current = rawHead * HeadFactor(upperDiameter);
-                if (current is double exact && Math.Abs(exact - head) < 1e-8) return upperDiameter;
+                if (current is double exact && Math.Abs(exact - head) <= (VerificationOnly ? .005 : 1e-8)) return upperDiameter;
                 if (previous is double low && current is double high && low < head && head < high)
                 {
                     double lowerDiameter = traces[i - 1].DiameterMm, span = upperDiameter - lowerDiameter;
+                    if (CrossesUnresolved(lowerDiameter, upperDiameter, UnresolvedHeadDiameters)) return null;
                     if (MaxTrimHeadDropPercent <= 0) return lowerDiameter + span * (head - low) / (high - low);
 
                     // Solve using the same raw-trace interpolation and diameter-dependent factor as Sample.
@@ -146,7 +194,7 @@ namespace PumpSelectionTools
         {
             var sampler = Sampler(original, rpm, diameter, viscosityCst, out var correction);
             double factor = correction?.Factors.Flow ?? 1;
-            var flows = WaterFlows(original, rpm, diameter, Bracket(Impellers, diameter), NpshrSources(diameter));
+            var flows = WaterFlows(original, rpm, diameter, HeadSources(diameter), NpshrSources(diameter));
             var corrected = factor == 1 ? flows : flows.Select(flow => flow * factor).Concat(flows);
             return corrected.Append(ratedFlow).Distinct().Order().Select(sampler).ToArray();
         }
@@ -156,7 +204,7 @@ namespace PumpSelectionTools
         internal Func<double, PdfTrimSample> Sampler(HydcalcCurve original, int rpm, double diameter,
             double viscosityCst, out ViscousCorrection? correction)
         {
-            var hydraulics = Bracket(Impellers, diameter);
+            var hydraulics = HeadSources(diameter);
             var npsh = NpshrSources(diameter);
             PdfTrimSample Water(double flow) => Sample(original, rpm, flow, hydraulics, npsh, diameter);
             correction = null;
@@ -194,6 +242,14 @@ namespace PumpSelectionTools
             if (UsesPlottedEfficiency)
                 flows = flows.Concat(Impellers.SelectMany(trace => trace.Power.Concat(trace.Efficiency))
                     .Select(row => row[0] * speed));
+            if (EfficiencyContours.Length > 0)
+            {
+                // Include the interior of the hydraulic traces; sparse source vertices alone can miss contour crossings.
+                var start = hydraulics.Select(trace => trace.Head[0][0]).DefaultIfEmpty().Max();
+                var end = hydraulics.Select(trace => trace.Head[^1][0]).DefaultIfEmpty().Min();
+                if (end > start)
+                    flows = flows.Concat(Enumerable.Range(0, 81).Select(i => (start + (end - start) * i / 80) * speed));
+            }
             if (HasTrimEstimate(diameter))
             {
                 var full = Impellers.MaxBy(impeller => impeller.DiameterMm);
@@ -228,7 +284,12 @@ namespace PumpSelectionTools
                 ? Interpolate(Bracket(Impellers.Where(trace => trace.Efficiency.Length > 0), diameter),
                     trace => AtFlow(trace.Efficiency, referenceFlow))
                 : power is > 0 && head is > 0 && flow > 0 ? 100 * 9.81 * flow * head / (3600 * power) : null;
-            // The BB2 source labels NPSHr at the sheet level, not at a particular trim.
+            if (EfficiencyContours.Length > 0)
+            {
+                efficiency = head is > 0 ? ContourEfficiency(referenceFlow, head.Value / (speedSquared * StageMultiplier)) : null;
+                power = efficiency is > 0 ? 100 * 9.81 * flow * head / (3600 * efficiency) : null;
+            }
+            // A sheet-level NPSHr trace is not assigned to a particular trim.
             if (SharedNpshr.Length > 0)
             {
                 var shared = AtFlow(SharedNpshr, referenceFlow) * speedSquared;
@@ -250,6 +311,56 @@ namespace PumpSelectionTools
                 npsh.Length == 1 ? (usedReference ? "supplied-reference" : "pdf") :
                 (usedReference ? "interpolated-with-reference" : "interpolated");
             return new PdfTrimSample(flow, head, power, efficiency, npshr * speedSquared, source);
+        }
+
+        private double? ContourEfficiency(double flow, double head)
+        {
+            // Slice the polylines in either direction. A U shape can cross the slice more than once.
+            // Only interpolate between actual crossings, never across an open end or outside the traced region.
+            double? Slice(int axis, double at, double value)
+            {
+                double lo = double.NegativeInfinity, hi = double.PositiveInfinity, lowEta = 0, highEta = 0;
+                void Crossing(double position, double eta)
+                {
+                    if (position <= value && position >= lo)
+                    {
+                        lowEta = position == lo ? Math.Min(lowEta, eta) : eta;
+                        lo = position;
+                    }
+                    if (position >= value && position <= hi)
+                    {
+                        highEta = position == hi ? Math.Min(highEta, eta) : eta;
+                        hi = position;
+                    }
+                }
+                var other = 1 - axis;
+                foreach (var contour in EfficiencyContours)
+                {
+                    for (int i = 1; i < contour.Points.Length; i++)
+                    {
+                        var a = contour.Points[i - 1];
+                        var b = contour.Points[i];
+                        if (at < Math.Min(a[axis], b[axis]) || at > Math.Max(a[axis], b[axis])) continue;
+                        if (a[axis] == b[axis])
+                        {
+                            Crossing(a[other], contour.Percent);
+                            Crossing(b[other], contour.Percent);
+                            if (value >= Math.Min(a[other], b[other]) && value <= Math.Max(a[other], b[other]))
+                                Crossing(value, contour.Percent);
+                        }
+                        else
+                        {
+                            double t = (at - a[axis]) / (b[axis] - a[axis]);
+                            Crossing(a[other] + (b[other] - a[other]) * t, contour.Percent);
+                        }
+                    }
+                }
+                if (lo == value) return lowEta;
+                if (hi == value) return highEta;
+                if (!double.IsFinite(lo) || !double.IsFinite(hi)) return null;
+                return lowEta + (highEta - lowEta) * (value - lo) / (hi - lo);
+            }
+            return Slice(0, flow, head) ?? Slice(1, head, flow);
         }
 
         private PdfTrimSample EstimateLoTrim(double diameter, double flow, double? head, double referenceFlow, double speed)
@@ -312,9 +423,11 @@ namespace PumpSelectionTools
 
     public sealed record PdfImpeller(double DiameterMm, double[][] Head, double[][] Power, double[][] Npshr)
     {
+        public double? CompanionDiameterMm { get; init; }
         public double[][] Efficiency { get; init; } = Array.Empty<double[]>();
         public double? NpshrAffinitySourceDiameterMm { get; init; }
     }
+    public sealed record PdfEfficiencyContour(string Label, double Percent, double[][] Points);
     public readonly record struct PdfTrimSample(double Flow, double? Head, double? WaterPower,
         double? Efficiency, double? Npshr, string NpshrSource);
 }

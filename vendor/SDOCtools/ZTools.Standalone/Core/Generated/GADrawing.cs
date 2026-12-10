@@ -67,7 +67,6 @@ namespace ZTools.Engine {
             dynamic @typeface = "";
             dynamic @u = new double[3];
             dynamic @v = new double[3];
-            dynamic @ver = "";
             dynamic @w = new double[3];
             dynamic @x = new double[3];
             dynamic @xiangmumingcheng = null;
@@ -131,13 +130,13 @@ namespace ZTools.Engine {
             // Normalized rule line 52
             @savename = @xlsheet.Range[Vb.Cat("P", @i)].Value2;
             // Normalized rule line 53
-            @shebeimingcheng = @xlsheet.Range[Vb.Cat("D", @i)].Value2;
+            @shebeimingcheng = OptionalDrawingText(@xlsheet.Range[Vb.Cat("D", @i)].Value2);
             // Normalized rule line 54
-            @yonghudingdanhao = @xlsheet.Range[Vb.Cat("C", 9)].Value2;
+            @yonghudingdanhao = OptionalDrawingText(@xlsheet.Range[Vb.Cat("C", 9)].Value2);
             // Normalized rule line 55
-            @xiangmumingcheng = @xlsheet.Range[Vb.Cat("C", 8)].Value2;
+            @xiangmumingcheng = OptionalDrawingText(@xlsheet.Range[Vb.Cat("C", 8)].Value2);
             // Normalized rule line 56
-            @yonghumingcheng = @xlsheet.Range[Vb.Cat("C", 7)].Value2;
+            @yonghumingcheng = OptionalDrawingText(@xlsheet.Range[Vb.Cat("C", 7)].Value2);
             // Normalized rule line 57
             @newpumptype = PrintedPumpModel((int)Vb.Int(@i) - 19, Vb.Text(@xlsheet.Range[Vb.Cat("C", @i)].Value2));
             WriteMotorDrawingProperties((int)Vb.Int(@i) - 19);
@@ -160,7 +159,8 @@ namespace ZTools.Engine {
             // Normalized rule line 70
             @gongsimingcheng = @xlsheet1.Range[Vb.Cat("K", 10)].Value2;
             // Normalized rule line 71
-            @ver = Vb.Val(Vb.Left(@xlsheet1.Range[Vb.Cat("E", Vb.Sub(@i, 19))].Value2, 1));
+            int edition = ApiEdition.Number(Get("input", (int)Vb.Int(@i) - 19, 5));
+            bool sharedZeBlocks = Vb.Text(@pump) == "ZE" && edition is 7 or 8;
             // Normalized rule line 72
             @p[Vb.Int(0)] = 0;
             // Normalized rule line 73
@@ -457,25 +457,11 @@ namespace ZTools.Engine {
             }
             // Normalized rule line 274
             if (Vb.Bool(Vb.Eq(@exchanger, "Y"))) {
-                // Normalized rule line 275
-                if (Vb.Bool(Vb.Ne(@side, "L"))) {
-                    // Normalized rule line 276
-                    Drawing.Application.ActiveDocument.ModelSpace.InsertBlock(@p, Vb.Cat(Vb.Cat("huanreqi", @m), "you"), 1, 1, 1, 0);
-                    // Normalized rule line 277
-                } else {
-                    // Normalized rule line 278
-                    if (Vb.Bool(Vb.Eq(@reservoir, "Y"))) {
-                        // Normalized rule line 279
-                        Drawing.Application.ActiveDocument.ModelSpace.InsertBlock(@p, Vb.Cat(Vb.Cat("huanreqi", @m), "you"), 1, 1, 1, 0);
-                        // Normalized rule line 280
-                    } else {
-                        // Normalized rule line 281
-                        Drawing.Application.ActiveDocument.ModelSpace.InsertBlock(@p, Vb.Cat(Vb.Cat("huanreqi", @k), "zuo"), 1, 1, 1, 0);
-                        // Normalized rule line 282
-                    }
-                    // Normalized rule line 283
-                }
-                // Normalized rule line 284
+                bool left = Vb.Bool(Vb.Eq(@side, "L")) && !Vb.Bool(Vb.Eq(@reservoir, "Y"));
+                string exchangerBlock = sharedZeBlocks
+                    ? (left ? "huanreqi8zuo" : "huanreqi8you")
+                    : "huanreqi" + Vb.Text(left ? @k : @m) + (left ? "zuo" : "you");
+                Drawing.Application.ActiveDocument.ModelSpace.InsertBlock(@p, exchangerBlock, 1, 1, 1, 0);
             }
             // Normalized rule line 286
             if (Vb.Bool(Vb.Eq(Vb.Val(@xlsheet.Range[Vb.Cat("C", 17)].Value2), 1))) {
@@ -486,13 +472,13 @@ namespace ZTools.Engine {
             // Normalized rule line 291
             if (Vb.Bool(Vb.Eq(@reservoir, "Y"))) {
                 // Normalized rule line 292
-                Drawing.Application.ActiveDocument.ModelSpace.InsertBlock(@p, Vb.Cat("hongxiguan", @m), 1, 1, 1, 0);
+                Drawing.Application.ActiveDocument.ModelSpace.InsertBlock(@p, sharedZeBlocks ? "hongxiguan8" : Vb.Cat("hongxiguan", @m), 1, 1, 1, 0);
                 // Normalized rule line 293
             }
             // Normalized rule line 295
             if (Vb.Bool(Vb.Ne(@cool, "NO"))) {
                 // Normalized rule line 296
-                Drawing.Application.ActiveDocument.ModelSpace.InsertBlock(@p, Vb.Cat("lengqueshui", @k), 1, 1, 1, 0);
+                Drawing.Application.ActiveDocument.ModelSpace.InsertBlock(@p, sharedZeBlocks ? "lengqueshui8" : Vb.Cat("lengqueshui", @k), 1, 1, 1, 0);
                 // Normalized rule line 297
             }
             // Normalized rule line 299
@@ -504,7 +490,7 @@ namespace ZTools.Engine {
             // Normalized rule line 303
             if (Vb.Bool(Vb.Ne(@xlsheet.Range[Vb.Cat("AP", @i)].Value2, "NO"))) {
                 // Normalized rule line 304
-                Drawing.Application.ActiveDocument.ModelSpace.InsertBlock(@p, Vb.Cat("tuxingQ", @k), 1, 1, 1, 0);
+                Drawing.Application.ActiveDocument.ModelSpace.InsertBlock(@p, sharedZeBlocks ? "tuxingQ8" : Vb.Cat("tuxingQ", @k), 1, 1, 1, 0);
                 // Normalized rule line 305
             }
             // Normalized rule line 307
@@ -516,7 +502,7 @@ namespace ZTools.Engine {
             // Normalized rule line 311
             Drawing.Application.ActiveDocument.ModelSpace.InsertBlock(@p, PumpDatabaseSheet(@pump, Vb.Sub(@i, 40)), 1, 1, 1, 0);
             // Normalized rule line 312
-            Drawing.Application.ActiveDocument.ModelSpace.InsertBlock(@p, Vb.Cat("jibenchicun", @k), 1, 1, 1, 0);
+            Drawing.Application.ActiveDocument.ModelSpace.InsertBlock(@p, sharedZeBlocks ? "jibenchicun8" : Vb.Cat("jibenchicun", @k), 1, 1, 1, 0);
             // Normalized rule line 313
             Drawing.Application.ActiveDocument.ModelSpace.InsertBlock(@s, Vb.Cat("geduan", @j), 1, 1, 1, 0);
             // Normalized rule line 314
@@ -551,7 +537,7 @@ namespace ZTools.Engine {
                                 // Normalized rule line 345
                             } else if (Vb.Bool(Vb.Eq(case6, "DINGDANHAO_SULZER"))) {
                                 // Normalized rule line 347
-                                @attrib.TextString = Vb.Text(@xlsheet.Range[Vb.Cat("C", 10)].Value2);
+                                @attrib.TextString = OptionalDrawingText(@xlsheet.Range[Vb.Cat("C", 10)].Value2);
                                 // Normalized rule line 348
                             } else if (Vb.Bool(Vb.Eq(case6, "GUANLUFANGAN"))) {
                                 // Normalized rule line 350
@@ -567,11 +553,11 @@ namespace ZTools.Engine {
                                 // Normalized rule line 359
                             } else if (Vb.Bool(Vb.Eq(case6, "DESIGN"))) {
                                 // Normalized rule line 361
-                                @attrib.TextString = Vb.Text(@xlsheet.Range[Vb.Cat("C", 4)].Value2);
+                                @attrib.TextString = OptionalDrawingText(@xlsheet.Range[Vb.Cat("C", 4)].Value2);
                                 // Normalized rule line 362
                             } else if (Vb.Bool(Vb.Eq(case6, "CHECK"))) {
                                 // Normalized rule line 364
-                                @attrib.TextString = Vb.Text(@xlsheet.Range[Vb.Cat("C", 5)].Value2);
+                                @attrib.TextString = OptionalDrawingText(@xlsheet.Range[Vb.Cat("C", 5)].Value2);
                                 // Normalized rule line 365
                             } else if (Vb.Bool(Vb.Eq(case6, "PUMP"))) {
                                 // Normalized rule line 367
@@ -607,7 +593,7 @@ namespace ZTools.Engine {
                                 // Normalized rule line 389
                             } else if (Vb.Bool(Vb.Eq(case6, "DIANJICHANGJIA"))) {
                                 // Normalized rule line 391
-                                @attrib.TextString = Vb.Text(@xlsheet.Range[Vb.Cat("N", @i)].Value2);
+                                @attrib.TextString = OptionalDrawingText(@xlsheet.Range[Vb.Cat("N", @i)].Value2);
                                 // Normalized rule line 393
                             } else if (Vb.Bool(Vb.Eq(case6, "ZHUANSU"))) {
                                 // Normalized rule line 395
@@ -783,7 +769,7 @@ namespace ZTools.Engine {
                                 // Normalized rule line 524
                             } else if (Vb.Bool(Vb.Eq(case6, "NAME"))) {
                                 // Normalized rule line 526
-                                @attrib.TextString = Vb.Text(@xlsheet.Range[Vb.Cat("C", 4)].Value2);
+                                @attrib.TextString = OptionalDrawingText(@xlsheet.Range[Vb.Cat("C", 4)].Value2);
                                 // Normalized rule line 528
                             } else if (Vb.Bool(Vb.Eq(case6, "E"))) {
                                 // Normalized rule line 530

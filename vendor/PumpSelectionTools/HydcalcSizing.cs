@@ -32,6 +32,7 @@ namespace PumpSelectionTools
         bool MinimumEstimated, bool OutsidePreferred, bool BelowMinimum, bool MinimumNeeded)
     {
         public bool Allowed => !BelowMinimum && !MinimumNeeded;
+        public string MinimumBasis { get; init; }
     }
 
     public sealed class HydcalcSelection
@@ -52,6 +53,8 @@ namespace PumpSelectionTools
         public PdfTrimCurves PdfReference { get; internal set; }
         public string NpshrSource { get; internal set; }
         public HydcalcFlowReview FlowReview { get; internal set; }
+        public int? ReferenceSpeedFromRpm { get; internal set; }
+        public Z2950Sheet ChartSheet { get; internal set; }
         public double? FirstStageTrimRatio { get; internal set; }
         public double? FirstStageDiameterMm => SuctionCurve?.MaxDiameterMm *
             (FirstStageTrimRatio ?? HydcalcSizing.FirstStageRatio(SuctionCurve, DiameterRatio));
@@ -250,6 +253,13 @@ namespace PumpSelectionTools
             var diameter = viscosity <= 1 ? reference.DiameterAtDuty(rpm, duty.Flow, duty.Head) :
                 reference.SupportsViscosity(curve.Family) ? reference.ViscousDiameterAtDuty(curve, rpm, duty.Flow, duty.Head, viscosity) : null;
             if (diameter is not double trim) return null;
+            var limit = reference.FlowLimitAt(rpm, trim);
+            if (limit != null && duty.Flow < limit.Flow - 1e-8)
+            {
+                if (!duty.ReviewModelFlow) return null;
+                return new HydcalcSelection { Property = property, Curve = curve, PdfReference = reference, Rpm = rpm,
+                    FlowReview = ReviewFlow(duty.Flow, 0, limit.Flow, false, false) with { MinimumBasis = limit.Label } };
+            }
             var rated = reference.Sample(curve, rpm, trim, duty.Flow, viscosity);
             if (rated.Head is not (> 0) || rated.Efficiency is not (> 0 and <= 100) ||
                 rated.Npshr is not (> 0) || rated.WaterPower is not (> 0) ||
@@ -263,8 +273,14 @@ namespace PumpSelectionTools
                 .Where(sample => sample.Efficiency is > 0 and <= 100 && sample.Head is > 0 && sample.WaterPower is > 0)
                 .MaxBy(sample => sample.Efficiency);
             bool automatic = duty.Flow >= bep.Flow * options.MinBepRatio && duty.Flow <= bep.Flow * options.MaxBepRatio;
+            if (limit?.Label is CurveFlowLimit.MsdWater or CurveFlowLimit.AhlstarWater &&
+                duty.Flow > bep.Flow * options.MaxBepRatio) return null;
             if (!duty.ReviewModelFlow && !automatic) return null;
-            var review = duty.ReviewModelFlow ? ReviewFlow(duty.Flow, bep.Flow, reference.MinimumFlowM3h, estimated: false, automatic) : null;
+            var review = duty.ReviewModelFlow ? ReviewFlow(duty.Flow, bep.Flow, limit?.Flow, estimated: false, automatic)
+                with { MinimumBasis = limit?.Label } : null;
+            // A water-curve minimum does not authorize an extended operating range on viscous service.
+            if (review != null && !automatic && viscosity > 1 && limit?.Label is CurveFlowLimit.MsdWater or CurveFlowLimit.AhlstarWater)
+                review = review with { MinimumNeeded = true };
             return new HydcalcSelection
             {
                 Property = property, Curve = curve, Stages = reference.Stages, Rpm = rpm, DiameterRatio = trim / reference.MaxDiameter,

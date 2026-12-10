@@ -42,7 +42,7 @@ try {
   await recoveryPage.locator('#batch-search').click();
   await recoveryPage.locator('#batch-status').filter({ hasText: /已完成 1 \/ 1/ }).waitFor();
   const savedBatch = await recoveryPage.evaluate(() => sessionStorage.getItem('cfl.pumpBatch'));
-  const unavailableSearch = '**/api/pumps/search';
+  const unavailableSearch = '**/api/pumps/search-review';
   await recovery.route(unavailableSearch, route => route.fulfill({ status: 503, body: 'Service unavailable' }));
   await recoveryPage.locator('#batch-search').click();
   await recoveryPage.locator('#batch-status').filter({ hasText: /无法连接/ }).waitFor();
@@ -66,7 +66,7 @@ try {
   await desktop.addInitScript(() => {
     // Use a real writable directory handle without interacting with the OS picker in headless mode.
     window.showDirectoryPicker = async () => (await navigator.storage.getDirectory())
-      .getDirectoryHandle('CFL Test PDFs', { create: true });
+      .getDirectoryHandle(window.testPdfFolder ?? 'CFL Test PDFs', { create: true });
   });
   const errors = [];
   desktop.on('pageerror', error => errors.push(error.message));
@@ -231,8 +231,7 @@ try {
   const savedTag = await desktop.request.post(url + '/api/submissions/command/parameters',
     { ...request, data: { group: 'equipment', row: 0 } });
   assert.equal((await savedTag.json()).fields.find(field => field.address === 'D21').value, '0011');
-  await docs.locator('[data-form=configuration]').click();
-  const options = docs.locator('#dialog');
+  const options = docs.locator('#sheet-table tbody tr[data-row="0"]');
   const edition = options.getByLabel('API 610 图纸版本');
   await edition.waitFor();
   assert.deepEqual(await edition.locator('option').allTextContents(), ['请选择', '7版', '8版', '10版']);
@@ -243,13 +242,12 @@ try {
   await options.getByLabel('轴承形式').fill('QWL');
   await options.getByLabel('API 冲洗方案').fill('11');
   await options.getByLabel('冷却方案').fill('M');
-  const saveConfig = desktop.waitForResponse(response => response.url().endsWith('/command/save'));
-  await options.getByRole('button', { name: '保存参数' }).click();
+  const saveConfig = desktop.waitForResponse(response => response.url().endsWith('/command/save-batch'));
+  await docs.locator('#sheet-save').click();
   const savedConfig = await saveConfig;
   assert.ok(savedConfig.ok(), await savedConfig.text());
-  await options.waitFor({ state: 'hidden' });
-  await docs.locator('[data-form=motor]').click();
-  const motorForm = docs.locator('#dialog');
+  await docs.locator('#sheet-status').getByText('1 台设备').waitFor();
+  const motorForm = options;
   await motorForm.getByLabel('电机系列 / 能效系列').fill('YBX5');
   const frameList = await motorForm.getByLabel('机座 / GA 底座号').getAttribute('list');
   assert.ok((await motorForm.locator('#' + frameList + ' option').allTextContents()).includes('160M'));
@@ -260,11 +258,11 @@ try {
   await motorForm.getByLabel('驱动方式').selectOption('VFD');
   await motorForm.getByLabel('机座 / GA 底座号').fill('160M');
   await motorForm.getByLabel('电机铭牌电压').selectOption('380V');
-  const saveMotor = desktop.waitForResponse(response => response.url().endsWith('/command/save'));
-  await motorForm.getByRole('button', { name: '保存参数' }).click();
+  const saveMotor = desktop.waitForResponse(response => response.url().endsWith('/command/save-batch'));
+  await docs.locator('#sheet-save').click();
   const savedMotor = await saveMotor;
   assert.ok(savedMotor.ok(), await savedMotor.text());
-  await motorForm.waitFor({ state: 'hidden' });
+  await docs.locator('#sheet-status').getByText('1 台设备').waitFor();
   const savedFields = await desktop.request.post(url + '/api/submissions/command/parameters',
     { ...request, data: { group: 'motor', row: 0 } });
   const written = Object.fromEntries((await savedFields.json()).fields.map(field => [field.address, field.value]));
@@ -303,8 +301,8 @@ try {
   }
   await docs.locator('#creationComplete[open]').waitFor({ timeout: 120000 });
   assert.match(await docs.locator('#creationSummary').innerText(), /3 个 PDF 保存到工作目录：CFL Test PDFs/);
-  const savedPdfs = (kind = '') => docs.locator('body').evaluate(async (_, kind) => {
-    const root = await (await navigator.storage.getDirectory()).getDirectoryHandle('CFL Test PDFs');
+  const savedPdfs = (kind = '', folder = 'CFL Test PDFs') => docs.locator('body').evaluate(async (_, { kind, folder }) => {
+    const root = await (await navigator.storage.getDirectory()).getDirectoryHandle(folder);
     const directory = kind ? await root.getDirectoryHandle(kind) : root;
     const results = [];
     for await (const [name, handle] of directory.entries()) {
@@ -313,7 +311,7 @@ try {
       results.push([name, await file.slice(0, 5).text()]);
     }
     return results.sort(([left], [right]) => left.localeCompare(right));
-  }, kind);
+  }, { kind, folder });
   const autoSaved = await savedPdfs();
   assert.equal(autoSaved.length, 4);
   assert.ok(autoSaved.some(([name]) => name === singleCurve));
@@ -421,6 +419,29 @@ try {
   const batchCurves = await savedPdfs('Curve');
   assert.ok(batchCurves.some(([name, signature]) => name.startsWith('Curve_BATCH-CZ_') && signature === '%PDF-'));
   assert.ok(batchCurves.some(([name, signature]) => name.startsWith('Curve_BATCH-Z_') && name.includes('_XGP50-200_') && signature === '%PDF-'));
+  const confirmedExport = desktop.locator('#batch-export-confirmed');
+  const batchRows = desktop.locator('#batch-items');
+  assert.equal(await confirmedExport.isDisabled(), true);
+  await desktop.evaluate(() => { window.testPdfFolder = 'CFL Confirmed PDFs'; });
+  await batchRows.getByRole('button', { name: /^BATCH-Z/ }).click();
+  await desktop.locator('#confirm-pump:enabled').click();
+  await confirmedExport.click();
+  await desktop.locator('#batch-status').getByText('已导出 1 项曲线至：CFL Confirmed PDFs/Curve。').waitFor();
+  const firstConfirmed = await savedPdfs('Curve', 'CFL Confirmed PDFs');
+  assert.equal(firstConfirmed.length, 1);
+  assert.match(firstConfirmed[0][0], /^Curve_BATCH-Z_.*_XGP50-200_/);
+  assert.equal(firstConfirmed[0][1], '%PDF-');
+  await batchRows.getByRole('button', { name: /^BATCH-CZ/ }).click();
+  await desktop.locator('#confirm-pump:enabled').click();
+  await confirmedExport.click();
+  await desktop.locator('#batch-status').getByText('已导出 2 项曲线至：CFL Confirmed PDFs/Curve。').waitFor();
+  const allConfirmed = await savedPdfs('Curve', 'CFL Confirmed PDFs');
+  assert.equal(allConfirmed.length, 3);
+  assert.ok(allConfirmed.some(([name]) => name === firstConfirmed[0][0]));
+  assert.ok(allConfirmed.some(([name]) => name.startsWith('Curve_BATCH-CZ_')));
+  assert.ok(allConfirmed.every(([, signature]) => signature === '%PDF-'));
+  assert.deepEqual(await savedPdfs('Curve'), batchCurves);
+  await desktop.evaluate(() => { delete window.testPdfFolder; });
   await desktop.locator('#batch-transfer').click();
   const modelChoices = docs.locator('#batch-models select');
   await modelChoices.first().selectOption('ZE50-2200');
@@ -428,21 +449,22 @@ try {
   await docs.locator('#create-batch').click();
   await docs.locator('#device option').filter({ hasText: 'BATCH-CZ' }).waitFor({ state: 'attached' });
   assert.equal(await docs.locator('#device option').count(), 2);
-  await docs.locator('#open-batch-settings').click();
-  const panels = docs.locator('#batch-settings fieldset');
+  const panels = docs.locator('#sheet-table tbody tr');
   for (const [row, [edition, bearing]] of [['8版','QWL'], ['10版','CZ轻轴']].entries()) {
     const panel = panels.nth(row);
     await panel.getByLabel('API 610 图纸版本').selectOption(edition);
-    await panel.locator('[data-group=configuration]').getByLabel('轴承形式', { exact: true }).fill(bearing);
+    const bearingInput = panel.getByLabel('轴承形式', { exact: true });
+    if (row === 0) await bearingInput.fill(bearing);
+    else await bearingInput.selectOption(bearing);
     await panel.getByLabel('API 冲洗方案').fill('11');
     await panel.getByLabel('电机系列 / 能效系列').fill('YBX5');
     await panel.getByLabel('机座 / GA 底座号').fill('160M');
     await panel.getByLabel('电机铭牌电压').selectOption('380V');
   }
   const didSave = desktop.waitForResponse(response => response.url().endsWith('/command/save-batch'));
-  await docs.locator('#save-batch-settings').click();
+  await docs.locator('#sheet-save').click();
   assert.ok((await didSave).ok());
-  await docs.locator('#batch-settings').waitFor({ state: 'hidden' });
+  await docs.locator('#sheet-status').getByText('2 台设备').waitFor();
   const batchCalc = desktop.waitForResponse(response => response.url().endsWith('/command/calculate'));
   await docs.locator('#calculate').click();
   const batchCalculated = await batchCalc;

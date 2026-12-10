@@ -12,11 +12,15 @@ const flowNumber = new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 2 });
 
 export function flowWarning(review, flow) {
   if (!review) return '';
-  const minimum = review.minimumStableFlow == null ? '目录未注明最小连续稳定流量' :
-    (review.minimumEstimated ? '曲线估算' : '目录') + '最小连续稳定流量 ' +
+  const waterLimit = review.minimumBasis === 'MCSF (water)' || review.minimumBasis === 'Min. flow (water)';
+  const label = review.minimumBasis === 'MCSF (water)' ? '手册水曲线最小连续稳定流量' :
+    review.minimumBasis === 'Min. flow (water)' ? '手册水曲线最小连续流量' :
+    review.minimumEstimated ? 'NPSHr 曲线起点（参考）' : '目录最小连续稳定流量';
+  const minimum = review.minimumStableFlow == null ? '目录未注明最小连续稳定流量' : label + ' ' +
       flowNumber.format(review.minimumStableFlow) + ' m³/h';
   const duty = '工况流量 ' + flowNumber.format(flow) + ' m³/h';
   if (review.belowMinimum) return duty + ' 低于' + minimum + '，未列为选型结果。';
+  if (review.minimumNeeded && waterLimit) return '超出自动选型范围；' + minimum + '。黏性介质需厂家确认适用下限。';
   if (review.minimumNeeded) return '超出自动选型范围，且' + minimum + '。请向厂家核实。';
   if (!review.outsidePreferred) return '';
   const range = flowNumber.format(review.preferredMin) + '–' + flowNumber.format(review.preferredMax) + ' m³/h';
@@ -97,7 +101,9 @@ export function mountBatch({ readItem, readSelection, openItem, search, isConnec
   const status = $('#batch-status');
   const picker = $('#batch-file');
   const confirm = $('#confirm-pump');
+  const exportConfirmed = $('#batch-export-confirmed');
   const activeItem = () => items.find(item => item.id === active);
+  const isConfirmed = item => item.confirmed && item.pump;
 
   function refreshConfirmation() {
     const item = activeItem();
@@ -107,6 +113,7 @@ export function mountBatch({ readItem, readSelection, openItem, search, isConnec
     const saved = matching && item.confirmed && !ratingChanged;
     const pending = !!item && (hasRatingDraft() || ratingChanged);
     $('#batch-export').disabled = busy || pending || !items.length || !items.every(item => item.pump);
+    exportConfirmed.disabled = busy || pending || !items.some(isConfirmed);
     $('#batch-transfer').disabled = busy || pending || !items.some(item => item.pump);
     confirm.disabled = !preview || !!saved;
     confirm.classList.toggle('is-confirmed', !!saved);
@@ -151,6 +158,7 @@ export function mountBatch({ readItem, readSelection, openItem, search, isConnec
       row.insertCell().append(open);
       for (const value of [item.duty.flow, item.duty.head, item.pump ?
         pumpName(item.pump) + ' / ' + item.pump.rpm + ' rpm' +
+          (item.pump.referenceSpeedFromRpm != null ? ' · 待核实转速' : '') +
           (item.pump.flowReview?.outsidePreferred ? ' · 超出首选范围' : '') :
         item.importIssues?.join(' ') || item.error || '待选型'])
         row.insertCell().textContent = value ?? '—';
@@ -242,6 +250,9 @@ export function mountBatch({ readItem, readSelection, openItem, search, isConnec
   });
   $('#batch-export').onclick = () => work(async () => {
     status.textContent = await exportItems(items);
+  });
+  exportConfirmed.onclick = () => work(async () => {
+    status.textContent = await exportItems(items.filter(isConfirmed), { chooseFolder: true });
   });
   $('#batch-transfer').onclick = () => {
     const selected = items.filter(item => item.pump);
