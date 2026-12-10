@@ -14,6 +14,10 @@ namespace ZTools.Engine
         public const string Hg20615 = "HG/T 20615";
         public static readonly string[] Choices = { "ASME", Hg20615, "HG20592", "SH3406", "GB9113.1-2000" };
 
+        private static readonly Regex LegacyHgRating = new(
+            @"^HG\s*(?:/\s*T\s*)?20615\s+PN\s*(2|5|11)(?:\.0+)?(?=\s|$)",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
         public static string Normalize(string value) => value.Trim().ToUpperInvariant() switch
         {
             "HG20615" or "HG/T20615" => Hg20615,
@@ -22,13 +26,14 @@ namespace ZTools.Engine
 
         public static string Hg20615Rating(int rating) => Hg20615 + " Class" + rating + " RF";
 
-        public static string UpdateLegacyRating(string label) => label switch
+        public static string UpdateLegacyRating(string label)
         {
-            "HG20615 PN2.0 RF" => Hg20615Rating(150),
-            "HG20615 PN5.0 RF" => Hg20615Rating(300),
-            "HG20615 PN11.0 RF" => Hg20615Rating(600),
-            _ => label
-        };
+            var text = label.Trim();
+            var legacy = LegacyHgRating.Match(text);
+            if (!legacy.Success) return label;
+            int rating = legacy.Groups[1].Value switch { "2" => 150, "5" => 300, _ => 600 };
+            return Hg20615 + " Class" + rating + text[legacy.Length..];
+        }
     }
 
     internal sealed partial class SubmissionEngine
@@ -43,6 +48,12 @@ namespace ZTools.Engine
         { this.workbook = workbook; this.report = report ?? (_ => { }); }
         private void Notify(object message) { report(Vb.Text(message)); }
         private void ChangeField(object name, object value) { Drawing.SetCustomProperty(name, value); }
+        private static string OptionalDrawingText(object value)
+        {
+            // Some worksheet links return numeric zero for blank text inputs. Keep literal text and real dimensions.
+            var text = Vb.Text(value);
+            return (value is not string && text == "0") || string.IsNullOrWhiteSpace(text) ? "" : text;
+        }
         private string MotorModel(int inputRow)
         {
             string model = Get("input", inputRow, 19);
@@ -109,7 +120,7 @@ namespace ZTools.Engine
 
         internal void UpdateLegacyFlangeLabels(int index)
         {
-            foreach (int column in new[] { 21, 23, 41 }) // Suction, discharge and cooling flange labels.
+            foreach (int column in new[] { 21, 23, 41, 43, 45, 49 }) // Nozzles, cooling, and seal-plan connections.
             {
                 string original = Get("Sheet1", 40 + index, column);
                 string updated = FlangeStandard.UpdateLegacyRating(original);

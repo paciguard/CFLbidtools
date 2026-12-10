@@ -30,8 +30,7 @@ let exporting = false;
 const folderStatus = $('#selection-folder-status');
 const exportStatus = $('#curve-export-status');
 const preferredRegionControl = $('#show-preferred-region');
-const preferredRegionKey = 'cfl.showPreferredRegion';
-preferredRegionControl.checked = localStorage.getItem(preferredRegionKey) !== 'false';
+preferredRegionControl.checked = false;
 const pdfLanguageControls = [...document.querySelectorAll('.curve-pdf-language')];
 let pdfLanguage = localStorage.getItem('cfl.curvePdfLanguage') === 'zh' ? 'zh' : 'en';
 for (const control of pdfLanguageControls) {
@@ -444,11 +443,16 @@ function powerRating(pump) {
 
 function renderRating(pump, duty) {
   setSelectionStatus([
+    pump.chartModels && '50 Hz 样本第 ' + pump.chartPage + ' 页：2,950 rpm 适用型号 ' + pump.chartModels,
+    pump.companionDiameter != null && '图纸组合直径：' + number(pump.diameter) + ' / ' + number(pump.companionDiameter) + ' mm',
+    pump.verificationOnly && 'XO 样本曲线仅供核对：按原图转速计算，效率及轴功率为估算',
+    pump.referenceSpeedFromRpm != null && '默认 ' + number(pump.referenceSpeedFromRpm) + ' rpm 无法达到要求扬程；按 HydCalc 参考转速 ' +
+      number(pump.rpm) + ' rpm 选型，请核实电机实际运行转速',
     flowWarning(pump.flowReview, duty.flow),
     pump.trimHeadAllowancePercent != null && '切割扬程下调估算 ' + number(pump.trimHeadAllowancePercent) + '%',
     pump.trimPerformanceEstimated ? '切割叶轮性能为初选估算，需向厂家核实' :
       pump.sharedHydraulicApiType ? '共用水力曲线，需向厂家核实' :
-      pump.sourceRpm ? '请核实叶轮切割直径及 NPSHr' : '',
+      pump.sourceRpm && !pump.verificationOnly ? '请核实叶轮切割直径及 NPSHr' : '',
     viscous(duty) && '黏度修正为估算，需核实 NPSHr',
     pump.ratingOverride && '已手动修正，需核实参数'
   ].filter(Boolean).join('；'));
@@ -616,7 +620,7 @@ function curvePdfOptions() {
     showPreferredRegion: preferredRegionControl.checked };
 }
 
-async function exportCurves(items, count) {
+async function exportCurves(items, count, { chooseFolder = false } = {}) {
   if (exporting) throw new Error('另一个导出正在进行。');
   const options = curvePdfOptions();
   const { clean } = options;
@@ -633,7 +637,9 @@ async function exportCurves(items, count) {
     }
     let directory = null;
     let folderFailed = false;
-    if (supportsProjectFolders) {
+    const pickedFolder = chooseFolder && supportsProjectFolders;
+    if (pickedFolder) directory = await chooseDirectory();
+    else if (supportsProjectFolders) {
       try { directory = curveDirectory ? await checkDirectory(curveDirectory) : await selectCurveFolder(); }
       catch (error) {
         if (error.name === 'AbortError') throw error;
@@ -655,11 +661,12 @@ async function exportCurves(items, count) {
         if (directory) {
           try {
             const name = await savePdf(directory, file.name.replace(/\.pdf$/i, ''), file.blob,
-              count > 1 ? 'Curve' : undefined);
-            folderStatus.textContent = '已保存：' + directory.name + '/' + name;
+              pickedFolder || count > 1 ? 'Curve' : undefined);
+            if (!pickedFolder) folderStatus.textContent = '已保存：' + directory.name + '/' + name;
             saved++;
             continue;
-          } catch {
+          } catch (error) {
+            if (pickedFolder) throw error;
             folderFailed = true;
             directory = null;
           }
@@ -670,7 +677,9 @@ async function exportCurves(items, count) {
         failed.push((item.details?.tag || '设备 ' + (saved + downloaded + failed.length + 1)) + '：' + error.message);
       }
     }
-    const status = (saved ? '已导出 ' + saved + ' 项曲线。' : '') + (downloaded ? downloadMessage(downloaded) : '');
+    const status = (saved ? '已导出 ' + saved + ' 项曲线' +
+      (pickedFolder ? '至：' + directory.name + '/Curve。' : '。') : '') +
+      (downloaded ? downloadMessage(downloaded) : '');
     if (failed.length) throw new Error(status + failed.join('；'));
     return status;
   } finally {
@@ -786,8 +795,8 @@ const batch = mountBatch({
   },
   search: duty => api('/api/pumps/search-review', duty),
   isConnectionError: error => error instanceof PumpConnectionError,
-  exportItems: items => exportCurves(items.map(item => ({ duty: item.duty, index: item.pump.index,
-    details: withProjectDetails(item), ratingOverride: item.pump.ratingOverride })), itemCount()),
+  exportItems: (items, options) => exportCurves(items.map(item => ({ duty: item.duty, index: item.pump.index,
+    details: withProjectDetails(item), ratingOverride: item.pump.ratingOverride })), itemCount(), options),
   transfer(items) {
     const selections = items.map(item => ({ duty: item.duty, index: item.pump.index,
       pump: item.pump, details: withProjectDetails(item), ratingOverride: item.pump.ratingOverride }));
@@ -808,7 +817,6 @@ $('#duty-units').addEventListener('change', () => {
   else syncRatingControls();
 });
 preferredRegionControl.onchange = () => {
-  localStorage.setItem(preferredRegionKey, String(preferredRegionControl.checked));
   if (printData && !ratingLoading)
     loadRating(printData.duty, printData.pump.ratingOverride, false, true);
 };

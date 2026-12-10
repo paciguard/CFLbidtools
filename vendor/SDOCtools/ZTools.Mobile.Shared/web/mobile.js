@@ -24,7 +24,7 @@ function showIssues(error, operationName){
   const note=document.createElement('span');
   note.textContent=issue.message+' ('+issue.address+')';
   item.append(label,note);
-  if(issue.group){
+  if(issue.group || (issue.address?.startsWith('CFL-App!I') && $('#equipment-sheet'))){
    const button=document.createElement('button');
    button.type='button';
    button.textContent='修改'+issue.field;
@@ -36,6 +36,10 @@ function showIssues(error, operationName){
     }
     if(issue.group==='hydraulics'&&$('#pump-input')){
      window.dispatchEvent(new CustomEvent('cfl-focus-hydraulics',{detail:issue.address}));
+     return;
+    }
+    if($('#equipment-sheet') && (!issue.group || ['equipment','motor','configuration'].includes(issue.group))){
+     window.dispatchEvent(new CustomEvent('cfl-focus-sheet',{detail:issue}));
      return;
     }
     return work(()=>showParameters(issue.group,issue.address));
@@ -68,7 +72,7 @@ async function work(action,{calculation=false}={}){
 }
 $('#cancelCalculation').onclick=async()=>{const version=operation;$('#cancelCalculation').disabled=true;try{await call('cancel');if(busy&&version===operation)$('#busyText').textContent='正在取消计算并返回工作台……';}catch(error){if(busy&&version===operation){message(error.message);$('#cancelCalculation').disabled=false;}}};
 const equipmentLabel = row => [row.tag, row.model].filter(Boolean).join(' · ');
-function render(data){state=data;$('#project').textContent=data.job||'请选择或新建项目';$$('[data-job]').forEach(b=>b.disabled=!data.job);$('#generate').disabled=!data.job||data.needsCalculation;$('#calculation').textContent=data.needsCalculation?'修改参数后，请先计算项目数据。':'计算已完成，可以生成图纸。';$('#log').textContent=data.log.join('\n');$('#device').replaceChildren();for(const r of data.rows){const option=new Option(equipmentLabel(r),r.index);$('#device').append(option);}if(!data.rows.some(r=>r.index===selected))selected=data.rows[0]?.index??0;$('#device').value=selected;$('#rows').replaceChildren();for(const r of data.rows){const label=document.createElement('label');label.className='row';const input=document.createElement('input');input.type='checkbox';input.checked=checked.has(r.index);input.addEventListener('change',()=>input.checked?checked.add(r.index):checked.delete(r.index));label.append(input,document.createTextNode(equipmentLabel(r)));const detail=document.createElement('small');detail.textContent='SEC：'+(data.needsCalculation?'待计算':r.template||'待计算')+' · 材料清单：'+(data.needsCalculation?'待计算':r.list||'待计算');label.append(detail);$('#rows').append(label);}$('#files').replaceChildren();for(const f of data.files){const line=document.createElement('div');line.className='file';const title=document.createElement('strong');title.textContent=f.kind+' · '+f.name;const actions=document.createElement('div');actions.className='actions';for(const [label,action] of [['预览',()=>preview(f.id)],['导出 DWG',()=>call('export',{id:f.id,format:'dwg'})],['导出 PDF',()=>call('export',{id:f.id,format:'pdf'})]]){const button=document.createElement('button');button.textContent=label;button.onclick=()=>work(action);actions.append(button);}line.append(title,actions);$('#files').append(line);}window.dispatchEvent(new Event('cfl-data-rendered'));}
+function render(data){state=data;$('#project').textContent=data.job||'请选择或新建项目';$$('[data-job]').forEach(b=>b.disabled=!data.job);$('#generate').disabled=!data.job||data.needsCalculation;$('#calculation').textContent=data.needsCalculation?'修改参数后，请先计算项目数据。':'计算已完成，可以生成图纸。';$('#log').textContent=data.log.join('\n');$('#device').replaceChildren();for(const r of data.rows){const option=new Option(equipmentLabel(r),r.index);$('#device').append(option);}if(!data.rows.some(r=>r.index===selected))selected=data.rows[0]?.index??0;$('#device').value=selected;$('#rows').replaceChildren();for(const r of data.rows){const label=document.createElement('label');label.className='row';const input=document.createElement('input');input.type='checkbox';input.checked=checked.has(r.index);input.addEventListener('change',()=>input.checked?checked.add(r.index):checked.delete(r.index));label.append(input,document.createTextNode(equipmentLabel(r)));const detail=document.createElement('small');detail.textContent='SEC：'+(data.needsCalculation?'待计算':r.template||'待计算')+' · 材料清单：'+(data.needsCalculation?'待计算':r.list||'待计算');label.append(detail);$('#rows').append(label);}$('#files').replaceChildren();for(const f of data.files){const line=document.createElement('div');line.className='file';const title=document.createElement('strong');title.textContent=f.kind+' · '+f.name;const actions=document.createElement('div');actions.className='actions';for(const [label,action] of [['预览',()=>preview(f.id)],['导出 DWG',()=>call('export',{id:f.id,format:'dwg'})],['导出 PDF',()=>call('export',{id:f.id,format:'pdf'})]]){const button=document.createElement('button');button.textContent=label;button.onclick=()=>work(action);actions.append(button);}line.append(title,actions);$('#files').append(line);}window.dispatchEvent(new CustomEvent('cfl-data-rendered',{detail:data}));}
 async function project(command,data={}){const result=await call(command,data);checked=new Set(result.rows.map(r=>r.index));render(result);}
 window.addEventListener('cfl-new-from-pump', event => work(async () => {
  await project('new-from-pump', event.detail);
@@ -93,7 +97,7 @@ async function showParameters(formGroup,address){
   const label=document.createElement('label');label.className='field';label.textContent=f.label;
   const input=document.createElement(f.strictChoices?'select':'input');input.id='field'+i;
   if(f.strictChoices){
-   input.append(new Option('请选择',''),...f.choices.map(choice=>new Option(choice)));
+   input.append(new Option('请选择',''),...f.choices.map(choice=>new Option(f.choiceLabels?.[choice] ?? choice, choice)));
    if(f.value&&!f.choices.includes(f.value))input.append(new Option(f.value));
   }else{
    input.readOnly=!!f.readOnly;input.autocomplete='off';

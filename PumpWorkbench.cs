@@ -67,7 +67,9 @@ public sealed record PumpHit(int Index, string Family, string Size, string ApiTy
     int? SourceRpm = null, bool InterpolatedTrim = false, string? NpshrSource = null, int? SourcePage = null,
     StageRange? StageLimits = null, string? Clearance = null, PumpRatingOverride? RatingOverride = null,
     string? SharedHydraulicApiType = null, string? FirstStageCurve = null, string? LaterStageCurve = null,
-    double? FirstStageDiameterMm = null, HydcalcFlowReview? FlowReview = null, double? TrimHeadAllowancePercent = null)
+    double? FirstStageDiameterMm = null, HydcalcFlowReview? FlowReview = null, double? TrimHeadAllowancePercent = null,
+    int? ReferenceSpeedFromRpm = null, bool VerificationOnly = false, string? ChartModels = null,
+    int? ChartPage = null, double? CompanionDiameter = null)
 {
     public string ModelSeries => XSubtype ?? Series;
     public bool TrimPerformanceEstimated => NpshrSource == PdfTrimCurves.LoTrimEstimatedNpshr;
@@ -126,8 +128,11 @@ public sealed class PumpWorkbench
             .Concat(PumpTableCache.Rows.Where(row => row.PumpType == "Z").Select(row => (Series: "X", Size: row.PumpSize)))
             .Concat(ahlstar.Select(curve => (Series: curve.Family, curve.Size)))
             .Concat(bb2.Select(curve => (Series: curve.Series, curve.Size)))
+            .Concat(MsdCatalog.Records.Where(sheet => sheet.Available).Select(sheet => (Series: "XDA", sheet.Size)))
             .Concat(SmCatalog.Bundled.Records.Where(curve => curve.AvailableForSelection)
                 .Select(curve => (Series: SmCatalog.Series, curve.Size)))
+            .Concat(ZoCatalog.Records.Where(curve => curve.AvailableForSelection)
+                .SelectMany(curve => ZoCatalog.Families.Select(series => (Series: series, curve.Size))))
             .Concat(RegisteredMultistageCatalog.Records.Where(curve => curve.AvailableForSelection)
                 .SelectMany(curve => curve.ApplicableSeries.Select(series => (Series: series, curve.Size))))
             .Where(entry => !string.IsNullOrWhiteSpace(entry.Size))
@@ -146,6 +151,7 @@ public sealed class PumpWorkbench
 
     public object Catalog(string? family, string? query, int page)
     {
+        query = ZoCatalog.ResolveLegacyCurveNumber(query?.Trim());
         bool Contains(string value) => string.IsNullOrWhiteSpace(query) ||
             value.Contains(query.Trim(), StringComparison.OrdinalIgnoreCase);
         var ahlstar = AhlstarCatalog.Bundled;
@@ -184,6 +190,14 @@ public sealed class PumpWorkbench
                 HydcalcClearances.Label(curve.Clearance));
         })
             .Concat(ahlstar.Records.Where(source => source.Page != aSource.Page).Select(Imported))
+            .Concat(MsdCatalog.Records.Select(sheet => new CurveLibraryEntry(sheet.CurveNumber, sheet.Family, "XDA",
+                sheet.Available, sheet.Size, sheet.Family + " " + sheet.Size, sheet.CurveNumber, sheet.OriginalNumber,
+                sheet.Rpm, sheet.Impellers.Min(i => i.DiameterMm), sheet.Impellers.Max(i => i.DiameterMm),
+                sheet.Impellers.Sum(i => i.Head.Length + i.Power.Length + i.Npshr.Length) + sheet.SharedNpshr.Length,
+                sheet.Holds.Prepend("原型 " + sheet.Family)
+                    .Append($"级数: {string.Join(", ", sheet.Stages)}; {sheet.StageFile}, pp. {string.Join(", ", sheet.StagePages)}.").ToArray(),
+                SourceFile: sheet.SourceFile, TracedDiametersMm: sheet.Impellers.Select(i => i.DiameterMm).Order().ToArray(),
+                SourcePage: sheet.Page)))
             .Concat(Bb2Catalog.Records.Select(source =>
             {
                 var diameters = source.DiametersMm;
@@ -203,6 +217,32 @@ public sealed class PumpWorkbench
                     diameters.Length == 0 ? null : diameters[^1], source.Impellers.Sum(impeller => impeller.Head.Length),
                     source.AvailableForSelection ? ["原型 SM · 扫描图估算", waterOnly] : ["原型 SM · 仅登记，性能曲线待核验"],
                     SourceFile: SmCatalog.Bundled.SourceFile, TracedDiametersMm: diameters, SourcePage: source.SourcePage);
+            }))
+            .Concat(ZoCatalog.Records.Select(source =>
+            {
+                var diameters = source.Impellers.Select(impeller => impeller.DiameterMm).Order().ToArray();
+                var notes = source.Notes.Prepend($"{source.Frequency} Hz / {source.Poles} poles; XAO (ZAO) / XEO (ZEO).");
+                if (source.SelectionHold is string hold) notes = notes.Prepend("Selection held: " + hold);
+                if (source.DischargeMm is int discharge && source.SuctionMm is int suction)
+                    notes = notes.Append($"Nozzles: discharge DN{discharge}, suction DN{suction}.");
+                if (source.MaxSolidMm is double solid)
+                    notes = notes.Append(FormattableString.Invariant($"Published maximum solid: {solid:0.##} mm."));
+                if (source.Verification is { } comparison)
+                {
+                    notes = notes.Append(FormattableString.Invariant(
+                        $"Paired with {comparison.PairedCurveNumber}; median speed-normalized head difference {comparison.HeadDeviationPercent:0.##}% ({comparison.HeadPoints} points)."));
+                    if (comparison.NpshrDeviationPercent is double npshr)
+                        notes = notes.Append(FormattableString.Invariant(
+                            $"Median normalized NPSHr difference {npshr:0.##}% ({comparison.NpshrPoints} points); selection uses actual NPSHr of the chosen sheet."));
+                }
+                else if (source.CounterpartCurveNumber != null)
+                    notes = notes.Append($"Matching size and pole count: {source.CounterpartCurveNumber}. Not used as a substitute curve.");
+                return new CurveLibraryEntry(source.CurveNumber, ZoCatalog.Series, string.Join(" / ", ZoCatalog.Families),
+                    source.AvailableForSelection, source.Size, $"XO {source.Size} / {source.Frequency} Hz",
+                    source.CurveNumber, source.OriginalNumber, source.Rpm,
+                    diameters.Length == 0 ? null : diameters[0], diameters.Length == 0 ? null : diameters[^1],
+                    source.Impellers.Sum(impeller => impeller.Head.Length) + source.LabeledTrims.Sum(trim => trim.Head.Length), notes.ToArray(),
+                    SourceFile: source.SourceFile, TracedDiametersMm: diameters, Clearance: source.Clearance, SourcePage: source.Page);
             }))
             .Concat(RegisteredMultistageCatalog.Records.Select(source =>
             {
@@ -442,9 +482,12 @@ public sealed class PumpWorkbench
         var plots = HydcalcSelectionPlotter.Create(pump, density, Efficiency(pump),
             preferredMin: request.PreferredMin, preferredMax: request.PreferredMax, series: summary.ModelSeries);
         if (summary.RatingOverride != null) AdjustRatingPlots(plots, request.Duty, baseline, summary);
+        bool xoFit = pump.PdfReference?.VerificationOnly == true && ZoCatalog.NormalizeFamily(summary.ModelSeries) != null;
+        if (xoFit) FitXoPlots(plots, request.Duty, summary);
         var report = PumpReportMetrics.Read(plots, summary, request.Duty, pump, MotorSizingMargin(summary.Power));
-        for (int index = 0; index < plots.Length; index++)
-            PlotCurveFit.Apply(plots[index], index == 1 && pump.PdfReference != null ? pump.Flow : null);
+        if (!xoFit)
+            for (int index = 0; index < plots.Length; index++)
+                PlotCurveFit.Apply(plots[index], index == 1 && pump.PdfReference != null ? pump.Flow : null);
         if (request.Duty.SecondaryFlow is double flow)
         {
             var rated = plots[0].Series.OfType<LineSeries>().Single(line => line.Title.StartsWith("Rated D=", StringComparison.Ordinal));
@@ -591,6 +634,34 @@ public sealed class PumpWorkbench
         };
     }
 
+    private static void FitXoPlots(PlotModel[] plots, PumpRequest duty, PumpHit pump)
+    {
+        var headLines = plots[0].Series.OfType<LineSeries>().ToArray();
+        var rated = headLines.Single(line => line.Title.StartsWith("Rated D=", StringComparison.Ordinal));
+        var efficiency = headLines.Single(line => line.YAxisKey == "Efficiency");
+        var bep = plots[0].Series.OfType<ScatterSeries>().FirstOrDefault(series => series.Title == "BEP")?
+            .Points.FirstOrDefault();
+        double bepFlow = bep?.X ?? double.NaN;
+        var estimated = efficiency.Points.Where(point => double.IsFinite(point.X)).ToArray();
+        var ratedAnchors = estimated.Length == 0 ? new[] { duty.Flow, bepFlow } :
+            new[] { duty.Flow, bepFlow, estimated[0].X, estimated[^1].X };
+        foreach (var line in headLines.Where(line => line != efficiency && !HydcalcSelectionPlotter.IsFlowGuide(line.Title)))
+            PlotCurveFit.FitDigitizedLine(line, false, line == rated ? ratedAnchors : new[] { duty.Flow });
+        PlotCurveFit.FitDigitizedLine(efficiency, false, duty.Flow, bepFlow);
+        var npsh = plots[1].Series.OfType<LineSeries>().Single(line => line.Title == "NPSHr");
+        PlotCurveFit.FitDigitizedLine(npsh, false, duty.Flow, bepFlow);
+
+        var power = plots[2].Series.OfType<LineSeries>().Single(line => line.Title == "Shaft power");
+        power.Points.Clear();
+        foreach (var point in efficiency.Points)
+        {
+            var head = double.IsFinite(point.X) ? PumpReportMetrics.Interpolate(rated.Points, point.X) : null;
+            power.Points.Add(head is > 0 && point.X > 0 && point.Y > 0
+                ? new DataPoint(point.X, point.X == duty.Flow ? pump.Power : ShaftPower(duty, point.X, head.Value, point.Y))
+                : DataPoint.Undefined);
+        }
+    }
+
     private static void AdjustRatingPlots(PlotModel[] plots, PumpRequest duty, PumpHit baseline, PumpHit adjusted)
     {
         LineSeries Line(int panel, string title) => plots[panel].Series.OfType<LineSeries>().Single(line => line.Title == title);
@@ -676,13 +747,17 @@ public sealed class PumpWorkbench
             suction, item.FlowType, item.HydraulicGroup,
             item.HydraulicLabel, item.Stages, item.Rpm, minimum, item.DiameterRatio * maximum,
             maximum, item.Head, efficiency, item.Npshr, power, motor,
-            item.Property.Field(9), item.OriginalHydraulicLabel, series, subtype,
+            item.Property.Field(9), item.ChartSheet != null && item.PdfReference != null ? item.ChartSheet.Curve : item.OriginalHydraulicLabel,
+            series, subtype ?? (item.ChartSheet?.Models.Length == 1 ? item.ChartSheet.Models[0] : null),
             item.PdfReference?.Rpm, item.PdfReference?.IsPublishedDiameter(item.DiameterRatio * maximum) == false,
             item.NpshrSource, item.PdfReference is { Page: > 0 } reference ? reference.Page : null, item.StageLimits,
             HydcalcClearances.Label(item.Curve.Clearance), SharedHydraulicApiType: item.PdfReference?.SharedHydraulicApiType,
             FirstStageCurve: item.SuctionCurve?.CurveNumber, LaterStageCurve: item.SuctionCurve == null ? null : item.Curve.CurveNumber,
             FirstStageDiameterMm: item.FirstStageDiameterMm, FlowReview: item.FlowReview,
-            TrimHeadAllowancePercent: item.PdfReference?.TrimHeadAllowancePercent(item.DiameterRatio * maximum));
+            TrimHeadAllowancePercent: item.PdfReference?.TrimHeadAllowancePercent(item.DiameterRatio * maximum),
+            ReferenceSpeedFromRpm: item.ReferenceSpeedFromRpm, VerificationOnly: item.PdfReference?.VerificationOnly == true,
+            ChartModels: item.ChartSheet == null ? null : string.Join(" / ", item.ChartSheet.Models), ChartPage: item.ChartSheet?.Page,
+            CompanionDiameter: item.PdfReference?.CompanionDiameter(item.DiameterRatio * maximum));
     }
 
     private static double? MotorRating(double power, int rpm, int hz)
@@ -703,7 +778,9 @@ public sealed class PumpWorkbench
     {
         if (string.IsNullOrWhiteSpace(filter)) return true;
         var key = filter.Trim().ToUpperInvariant();
-        if (series == "XDA" && key is "MSD2" or "MSDD")
+        if (ZoCatalog.NormalizeFamily(series) is string model && ZoCatalog.NormalizeFamily(key) is string requested)
+            return requested == ZoCatalog.Series || requested == model;
+        if (series == "XDA" && key == "MSDD")
             return family is "MSD-D" or "MSD-DD";
         return string.Equals(series, key, StringComparison.OrdinalIgnoreCase) ||
             string.Equals(family, key, StringComparison.OrdinalIgnoreCase);
@@ -738,10 +815,13 @@ public sealed class PumpWorkbench
         var catalog = HydcalcCatalog.Bundled;
         var imported = HydcalcSizing.Search(catalog, input);
         var zPumps = HydcalcZSelection.Search(duty.Flow, duty.Head, duty.Npsha, duty.Hz, duty.Poles, duty.Rpm,
-            viscosity, duty.Stages, clearance, duty.Size, input.ReviewModelFlow);
+            viscosity, duty.Stages, clearance, duty.Size, input.ReviewModelFlow && MatchesSeries(duty.Family, "Z", "X"),
+            subtype, duty.Temperature);
         var matches = zPumps.Concat(imported).Concat(AhlstarCatalog.Bundled.Search(input, duty.Family, duty.ApiType))
             .Concat(Bb2Catalog.Search(input, duty.Family, duty.ApiType))
+            .Concat(MsdCatalog.Search(input, duty.Family, duty.ApiType))
             .Concat(SmCatalog.Search(input, duty.Family, duty.ApiType))
+            .Concat(ZoCatalog.Search(input, duty.Family, duty.ApiType))
             .Concat(RegisteredMultistageCatalog.Search(input, duty.Family, duty.ApiType)).Where(item =>
         {
             var family = item.Property.Field(0);

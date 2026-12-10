@@ -1,0 +1,5732 @@
+[
+  {
+    "size": "25-200",
+    "frequency": 50,
+    "rpm": 2950,
+    "poles": 2,
+    "curveNumber": "ZO_1701.11.01-1",
+    "originalNumber": "1701.11.01/1",
+    "sourceFile": "PerformanceCurve_ZO_50HZ_20070328.pdf",
+    "sourceSha256": "6074224febdde2cc4915d255bf4481f76b245c95c432295f98e675907acdac00",
+    "page": 4,
+    "specificSpeed": 9.0,
+    "maxSolidMm": 9.0,
+    "dischargeMm": 25,
+    "suctionMm": 40,
+    "clearance": "Standard",
+    "pumpTypes": [
+      "ZAO",
+      "ZEO"
+    ],
+    "impellers": [
+      {
+        "diameterMm": 130.0,
+        "head": [
+          [
+            0,
+            22.645503
+          ],
+          [
+            2,
+            21.587302
+          ],
+          [
+            4,
+            19.89418
+          ],
+          [
+            6,
+            17.142857
+          ],
+          [
+            8,
+            12.275132
+          ]
+        ],
+        "power": [
+          [
+            0,
+            0.662393
+          ],
+          [
+            2,
+            0.747863
+          ],
+          [
+            4,
+            0.811966
+          ],
+          [
+            6,
+            0.811966
+          ],
+          [
+            8,
+            0.726496
+          ]
+        ],
+        "npshr": [
+          [
+            2.0,
+            0.794872
+          ],
+          [
+            3.5,
+            0.820513
+          ],
+          [
+            5.0,
+            0.871795
+          ],
+          [
+            6.5,
+            1.0
+          ],
+          [
+            8.0,
+            1.230769
+          ]
+        ]
+      },
+      {
+        "diameterMm": 160.0,
+        "head": [
+          [
+            0,
+            33.650794
+          ],
+          [
+            2,
+            32.592593
+          ],
+          [
+            4,
+            31.111111
+          ],
+          [
+            6,
+            28.994709
+          ],
+          [
+            8,
+            26.455026
+          ],
+          [
+            10,
+            22.857143
+          ],
+          [
+            12,
+            19.259259
+          ]
+        ],
+        "power": [
+          [
+            0,
+            0.961538
+          ],
+          [
+            2,
+            1.111111
+          ],
+          [
+            4,
+            1.282051
+          ],
+          [
+            6,
+            1.452991
+          ],
+          [
+            8,
+            1.602564
+          ],
+          [
+            10,
+            1.688034
+          ],
+          [
+            12,
+            1.709402
+          ]
+        ],
+        "npshr": []
+      },
+      {
+        "diameterMm": 180.0,
+        "head": [
+          [
+            0,
+            45.925926
+          ],
+          [
+            2,
+            44.444444
+          ],
+          [
+            4,
+            42.328042
+          ],
+          [
+            6,
+            40.0
+          ],
+          [
+            8,
+            37.037037
+          ],
+          [
+            10,
+            33.439153
+          ],
+          [
+            12,
+            28.994709
+          ],
+          [
+            14,
+            25.185185
+          ]
+        ],
+        "power": [
+          [
+            0,
+            1.175214
+          ],
+          [
+            2,
+            1.452991
+          ],
+          [
+            4,
+            1.730769
+          ],
+          [
+            6,
+            2.051282
+          ],
+          [
+            8,
+            2.307692
+          ],
+          [
+            10,
+            2.5
+          ],
+          [
+            12,
+            2.692308
+          ],
+          [
+            14,
+            2.777778
+          ]
+        ],
+        "npshr": []
+      },
+      {
+        "diameterMm": 209.0,
+        "head": [
+          [
+            0,
+            61.798942
+          ],
+          [
+            2,
+            60.10582
+          ],
+          [
+            4,
+            58.201058
+          ],
+          [
+            6,
+            56.084656
+          ],
+          [
+            8,
+            52.910053
+          ],
+          [
+            10,
+            49.100529
+          ],
+          [
+            12,
+            44.867725
+          ],
+          [
+            14,
+            39.57672
+          ]
+        ],
+        "power": [
+          [
+            0,
+            1.666667
+          ],
+          [
+            2,
+            2.051282
+          ],
+          [
+            4,
+            2.435897
+          ],
+          [
+            6,
+            2.884615
+          ],
+          [
+            8,
+            3.247863
+          ],
+          [
+            10,
+            3.568376
+          ],
+          [
+            12,
+            3.803419
+          ],
+          [
+            14,
+            4.017094
+          ]
+        ],
+        "npshr": [
+          [
+            2,
+            0.538462
+          ],
+          [
+            4,
+            0.589744
+          ],
+          [
+            6,
+            0.666667
+          ],
+          [
+            8,
+            0.74359
+          ],
+          [
+            10,
+            0.846154
+          ],
+          [
+            12,
+            0.948718
+          ],
+          [
+            14,
+            1.358974
+          ]
+        ]
+      }
+    ],
+    "sharedNpshr": [],
+    "verification": {
+      "headDeviationPercent": 1.47,
+      "powerDeviationPercent": 5.37,
+      "npshrDeviationPercent": 7.1,
+      "points": {
+        "head": 40,
+        "power": 40,
+        "npshr": 20
+      },
+      "pairedCurveNumber": "ZO_1701.11.03-1"
+    },
+    "notes": [
+      "Digitized manufacturer scan. Water duty at published RPM and Standard clearance only.",
+      "Efficiency derived from the source head and shaft power. NPSHr uses this sheet, not speed-scaled data from the paired sheet."
+    ],
+    "counterpartCurveNumber": "ZO_1701.11.03-1"
+  },
+  {
+    "size": "25-200",
+    "frequency": 50,
+    "rpm": 1475,
+    "poles": 4,
+    "curveNumber": "ZO_1701.11.02-1",
+    "originalNumber": "1701.11.02/1",
+    "sourceFile": "PerformanceCurve_ZO_50HZ_20070328.pdf",
+    "sourceSha256": "6074224febdde2cc4915d255bf4481f76b245c95c432295f98e675907acdac00",
+    "page": 5,
+    "specificSpeed": 9.0,
+    "maxSolidMm": 9.0,
+    "dischargeMm": 25,
+    "suctionMm": 40,
+    "clearance": "Standard",
+    "pumpTypes": [
+      "ZAO",
+      "ZEO"
+    ],
+    "impellers": [
+      {
+        "diameterMm": 130.0,
+        "head": [
+          [
+            0,
+            5.528571
+          ],
+          [
+            1,
+            5.314286
+          ],
+          [
+            2,
+            4.885714
+          ],
+          [
+            3,
+            4.328571
+          ],
+          [
+            4,
+            3.128571
+          ],
+          [
+            5,
+            1.885714
+          ]
+        ],
+        "power": [
+          [
+            0,
+            0.064655
+          ],
+          [
+            1,
+            0.087931
+          ],
+          [
+            2,
+            0.106034
+          ],
+          [
+            3,
+            0.116379
+          ],
+          [
+            4,
+            0.124138
+          ],
+          [
+            5,
+            0.12931
+          ]
+        ],
+        "npshr": []
+      },
+      {
+        "diameterMm": 160.0,
+        "head": [
+          [
+            0,
+            8.528571
+          ],
+          [
+            1,
+            8.185714
+          ],
+          [
+            2,
+            7.885714
+          ],
+          [
+            3,
+            7.371429
+          ],
+          [
+            4,
+            6.642857
+          ],
+          [
+            5,
+            5.785714
+          ],
+          [
+            6,
+            4.671429
+          ]
+        ],
+        "power": [
+          [
+            0,
+            0.116379
+          ],
+          [
+            1,
+            0.139655
+          ],
+          [
+            2,
+            0.162931
+          ],
+          [
+            3,
+            0.193966
+          ],
+          [
+            4,
+            0.222414
+          ],
+          [
+            5,
+            0.237931
+          ],
+          [
+            6,
+            0.237931
+          ]
+        ],
+        "npshr": []
+      },
+      {
+        "diameterMm": 180.0,
+        "head": [
+          [
+            0,
+            11.528571
+          ],
+          [
+            1,
+            11.142857
+          ],
+          [
+            2,
+            10.757143
+          ],
+          [
+            3,
+            10.242857
+          ],
+          [
+            4,
+            9.514286
+          ],
+          [
+            5,
+            8.657143
+          ],
+          [
+            6,
+            7.457143
+          ],
+          [
+            7,
+            6.085714
+          ]
+        ],
+        "power": [
+          [
+            0,
+            0.165517
+          ],
+          [
+            1,
+            0.188793
+          ],
+          [
+            2,
+            0.217241
+          ],
+          [
+            3,
+            0.253448
+          ],
+          [
+            4,
+            0.292241
+          ],
+          [
+            5,
+            0.331034
+          ],
+          [
+            6,
+            0.364655
+          ],
+          [
+            7,
+            0.380172
+          ]
+        ],
+        "npshr": []
+      },
+      {
+        "diameterMm": 209.0,
+        "head": [
+          [
+            0,
+            15.342857
+          ],
+          [
+            1,
+            15.0
+          ],
+          [
+            2,
+            14.7
+          ],
+          [
+            3,
+            14.271429
+          ],
+          [
+            4,
+            13.714286
+          ],
+          [
+            5,
+            12.942857
+          ],
+          [
+            6,
+            11.914286
+          ],
+          [
+            7,
+            10.371429
+          ]
+        ],
+        "power": [
+          [
+            0,
+            0.227586
+          ],
+          [
+            1,
+            0.253448
+          ],
+          [
+            2,
+            0.3
+          ],
+          [
+            3,
+            0.362069
+          ],
+          [
+            4,
+            0.424138
+          ],
+          [
+            5,
+            0.475862
+          ],
+          [
+            6,
+            0.512069
+          ],
+          [
+            7,
+            0.537931
+          ]
+        ],
+        "npshr": []
+      }
+    ],
+    "sharedNpshr": [
+      [
+        1,
+        0.5
+      ],
+      [
+        2,
+        0.526316
+      ],
+      [
+        3,
+        0.526316
+      ],
+      [
+        4,
+        0.5
+      ],
+      [
+        5,
+        0.526316
+      ],
+      [
+        6,
+        0.578947
+      ],
+      [
+        7,
+        0.736842
+      ]
+    ],
+    "verification": {
+      "headDeviationPercent": 2.3,
+      "powerDeviationPercent": 4.59,
+      "npshrDeviationPercent": 35.5,
+      "points": {
+        "head": 40,
+        "power": 40,
+        "npshr": 40
+      },
+      "pairedCurveNumber": "ZO_1701.11.04-1"
+    },
+    "notes": [
+      "Digitized manufacturer scan. Water duty at published RPM and Standard clearance only.",
+      "Efficiency derived from the source head and shaft power. NPSHr uses this sheet, not speed-scaled data from the paired sheet.",
+      "The paired sheet's NPSHr differs after speed normalization. Confirm suction performance before final sizing."
+    ],
+    "counterpartCurveNumber": "ZO_1701.11.04-1"
+  },
+  {
+    "size": "25-250",
+    "frequency": 50,
+    "rpm": 2950,
+    "poles": 2,
+    "curveNumber": "ZO_K1101.35.01-1",
+    "originalNumber": "K 1101.35.01/1",
+    "sourceFile": "PerformanceCurve_ZO_50HZ_20070328.pdf",
+    "sourceSha256": "6074224febdde2cc4915d255bf4481f76b245c95c432295f98e675907acdac00",
+    "page": 6,
+    "specificSpeed": 8.0,
+    "maxSolidMm": null,
+    "dischargeMm": 25,
+    "suctionMm": 50,
+    "clearance": "Standard",
+    "pumpTypes": [
+      "ZAO",
+      "ZEO"
+    ],
+    "impellers": [],
+    "sharedNpshr": [],
+    "verification": null,
+    "notes": [
+      "Indexed from chart and contents page. Hydraulic traces not verified for selection."
+    ],
+    "counterpartCurveNumber": null
+  },
+  {
+    "size": "25-250",
+    "frequency": 50,
+    "rpm": 1475,
+    "poles": 4,
+    "curveNumber": "ZO_K1101.35.02-1",
+    "originalNumber": "K 1101.35.02/1",
+    "sourceFile": "PerformanceCurve_ZO_50HZ_20070328.pdf",
+    "sourceSha256": "6074224febdde2cc4915d255bf4481f76b245c95c432295f98e675907acdac00",
+    "page": 7,
+    "specificSpeed": 8.0,
+    "maxSolidMm": null,
+    "dischargeMm": 25,
+    "suctionMm": 50,
+    "clearance": "Standard",
+    "pumpTypes": [
+      "ZAO",
+      "ZEO"
+    ],
+    "impellers": [],
+    "sharedNpshr": [],
+    "verification": null,
+    "notes": [
+      "Indexed from chart and contents page. Hydraulic traces not verified for selection."
+    ],
+    "counterpartCurveNumber": null
+  },
+  {
+    "size": "25-315",
+    "frequency": 50,
+    "rpm": 2950,
+    "poles": 2,
+    "curveNumber": "ZO_K1101.02.01-1",
+    "originalNumber": "K 1101.02.01/1",
+    "sourceFile": "PerformanceCurve_ZO_50HZ_20070328.pdf",
+    "sourceSha256": "6074224febdde2cc4915d255bf4481f76b245c95c432295f98e675907acdac00",
+    "page": 8,
+    "specificSpeed": null,
+    "maxSolidMm": null,
+    "dischargeMm": 25,
+    "suctionMm": 50,
+    "clearance": "Standard",
+    "pumpTypes": [
+      "ZAO",
+      "ZEO"
+    ],
+    "impellers": [],
+    "sharedNpshr": [],
+    "verification": null,
+    "notes": [
+      "Indexed from chart and contents page. Hydraulic traces not verified for selection."
+    ],
+    "counterpartCurveNumber": null
+  },
+  {
+    "size": "25-315",
+    "frequency": 50,
+    "rpm": 1475,
+    "poles": 4,
+    "curveNumber": "ZO_K1101.02.02-1",
+    "originalNumber": "K 1101.02.02/1",
+    "sourceFile": "PerformanceCurve_ZO_50HZ_20070328.pdf",
+    "sourceSha256": "6074224febdde2cc4915d255bf4481f76b245c95c432295f98e675907acdac00",
+    "page": 9,
+    "specificSpeed": 6.0,
+    "maxSolidMm": null,
+    "dischargeMm": 25,
+    "suctionMm": 50,
+    "clearance": "Standard",
+    "pumpTypes": [
+      "ZAO",
+      "ZEO"
+    ],
+    "impellers": [],
+    "sharedNpshr": [],
+    "verification": null,
+    "notes": [
+      "Indexed from chart and contents page. Hydraulic traces not verified for selection."
+    ],
+    "counterpartCurveNumber": null
+  },
+  {
+    "size": "40-160",
+    "frequency": 50,
+    "rpm": 2950,
+    "poles": 2,
+    "curveNumber": "ZO_1701.12.01-02",
+    "originalNumber": "1701.12.01/02",
+    "sourceFile": "PerformanceCurve_ZO_50HZ_20070328.pdf",
+    "sourceSha256": "6074224febdde2cc4915d255bf4481f76b245c95c432295f98e675907acdac00",
+    "page": 10,
+    "specificSpeed": 18.4,
+    "maxSolidMm": null,
+    "dischargeMm": 40,
+    "suctionMm": 80,
+    "clearance": "Standard",
+    "pumpTypes": [
+      "ZAO",
+      "ZEO"
+    ],
+    "impellers": [],
+    "sharedNpshr": [],
+    "verification": null,
+    "notes": [
+      "Indexed from chart and contents page. Hydraulic traces not verified for selection."
+    ],
+    "counterpartCurveNumber": "ZO_1701.12.03-02"
+  },
+  {
+    "size": "40-160",
+    "frequency": 50,
+    "rpm": 1475,
+    "poles": 4,
+    "curveNumber": "ZO_1701.12.02-02",
+    "originalNumber": "1701.12.02/02",
+    "sourceFile": "PerformanceCurve_ZO_50HZ_20070328.pdf",
+    "sourceSha256": "6074224febdde2cc4915d255bf4481f76b245c95c432295f98e675907acdac00",
+    "page": 11,
+    "specificSpeed": 18.4,
+    "maxSolidMm": null,
+    "dischargeMm": 40,
+    "suctionMm": 80,
+    "clearance": "Standard",
+    "pumpTypes": [
+      "ZAO",
+      "ZEO"
+    ],
+    "impellers": [],
+    "sharedNpshr": [],
+    "verification": null,
+    "notes": [
+      "Indexed from chart and contents page. Hydraulic traces not verified for selection."
+    ],
+    "counterpartCurveNumber": "ZO_1701.12.04-02"
+  },
+  {
+    "size": "40-200",
+    "frequency": 50,
+    "rpm": 2950,
+    "poles": 2,
+    "curveNumber": "ZO_1701.13.01-1",
+    "originalNumber": "1701.13.01/1",
+    "sourceFile": "PerformanceCurve_ZO_50HZ_20070328.pdf",
+    "sourceSha256": "6074224febdde2cc4915d255bf4481f76b245c95c432295f98e675907acdac00",
+    "page": 12,
+    "specificSpeed": null,
+    "maxSolidMm": null,
+    "dischargeMm": 40,
+    "suctionMm": 80,
+    "clearance": "Standard",
+    "pumpTypes": [
+      "ZAO",
+      "ZEO"
+    ],
+    "impellers": [
+      {
+        "diameterMm": 160.0,
+        "head": [
+          [
+            0,
+            37.692308
+          ],
+          [
+            5,
+            35.897436
+          ],
+          [
+            10,
+            33.589744
+          ],
+          [
+            15,
+            30.769231
+          ],
+          [
+            20,
+            25.897436
+          ]
+        ],
+        "power": [
+          [
+            0,
+            1.134454
+          ],
+          [
+            5,
+            1.596639
+          ],
+          [
+            10,
+            2.10084
+          ],
+          [
+            15,
+            2.478992
+          ],
+          [
+            20,
+            2.815126
+          ]
+        ],
+        "npshr": [
+          [
+            5,
+            0.96
+          ],
+          [
+            8,
+            0.96
+          ],
+          [
+            11,
+            0.992
+          ],
+          [
+            14,
+            1.056
+          ],
+          [
+            17,
+            1.44
+          ],
+          [
+            20,
+            2.048
+          ]
+        ]
+      },
+      {
+        "diameterMm": 180.0,
+        "head": [
+          [
+            0,
+            47.435897
+          ],
+          [
+            5,
+            45.897436
+          ],
+          [
+            10,
+            43.589744
+          ],
+          [
+            15,
+            40.769231
+          ],
+          [
+            20,
+            37.435897
+          ],
+          [
+            25,
+            32.307692
+          ],
+          [
+            30,
+            27.051282
+          ]
+        ],
+        "power": [
+          [
+            0,
+            1.638655
+          ],
+          [
+            5,
+            2.142857
+          ],
+          [
+            10,
+            2.689076
+          ],
+          [
+            15,
+            3.319328
+          ],
+          [
+            20,
+            3.823529
+          ],
+          [
+            25,
+            4.201681
+          ],
+          [
+            30,
+            4.453782
+          ]
+        ],
+        "npshr": []
+      },
+      {
+        "diameterMm": 198.0,
+        "head": [
+          [
+            0,
+            57.307692
+          ],
+          [
+            5,
+            55.897436
+          ],
+          [
+            10,
+            54.102564
+          ],
+          [
+            15,
+            51.923077
+          ],
+          [
+            20,
+            48.846154
+          ],
+          [
+            25,
+            45.384615
+          ],
+          [
+            30,
+            41.025641
+          ]
+        ],
+        "power": [
+          [
+            0,
+            2.142857
+          ],
+          [
+            5,
+            2.941176
+          ],
+          [
+            10,
+            3.613445
+          ],
+          [
+            15,
+            4.411765
+          ],
+          [
+            20,
+            5.042017
+          ],
+          [
+            25,
+            5.546218
+          ],
+          [
+            30,
+            6.05042
+          ]
+        ],
+        "npshr": []
+      },
+      {
+        "diameterMm": 209.0,
+        "head": [
+          [
+            0,
+            63.974359
+          ],
+          [
+            5,
+            62.564103
+          ],
+          [
+            10,
+            61.153846
+          ],
+          [
+            15,
+            59.230769
+          ],
+          [
+            20,
+            56.666667
+          ],
+          [
+            25,
+            54.102564
+          ],
+          [
+            30,
+            50.769231
+          ],
+          [
+            35,
+            45.384615
+          ]
+        ],
+        "power": [
+          [
+            0,
+            2.689076
+          ],
+          [
+            5,
+            3.613445
+          ],
+          [
+            10,
+            4.411765
+          ],
+          [
+            15,
+            5.084034
+          ],
+          [
+            20,
+            5.882353
+          ],
+          [
+            25,
+            6.680672
+          ],
+          [
+            30,
+            7.226891
+          ],
+          [
+            35,
+            7.857143
+          ]
+        ],
+        "npshr": [
+          [
+            10,
+            0.992
+          ],
+          [
+            15,
+            1.024
+          ],
+          [
+            20,
+            1.184
+          ],
+          [
+            25,
+            1.632
+          ],
+          [
+            30,
+            2.272
+          ],
+          [
+            35,
+            3.872
+          ]
+        ]
+      }
+    ],
+    "sharedNpshr": [],
+    "verification": {
+      "headDeviationPercent": 0.86,
+      "powerDeviationPercent": 3.6,
+      "npshrDeviationPercent": 7.3,
+      "points": {
+        "head": 40,
+        "power": 40,
+        "npshr": 20
+      },
+      "pairedCurveNumber": "ZO_1701.13.03-1"
+    },
+    "notes": [
+      "Digitized manufacturer scan. Water duty at published RPM and Standard clearance only.",
+      "Efficiency derived from the source head and shaft power. NPSHr uses this sheet, not speed-scaled data from the paired sheet."
+    ],
+    "counterpartCurveNumber": "ZO_1701.13.03-1"
+  },
+  {
+    "size": "40-200",
+    "frequency": 50,
+    "rpm": 1475,
+    "poles": 4,
+    "curveNumber": "ZO_1701.13.02-1",
+    "originalNumber": "1701.13.02/1",
+    "sourceFile": "PerformanceCurve_ZO_50HZ_20070328.pdf",
+    "sourceSha256": "6074224febdde2cc4915d255bf4481f76b245c95c432295f98e675907acdac00",
+    "page": 13,
+    "specificSpeed": 14.3,
+    "maxSolidMm": null,
+    "dischargeMm": 40,
+    "suctionMm": 80,
+    "clearance": "Standard",
+    "pumpTypes": [
+      "ZAO",
+      "ZEO"
+    ],
+    "impellers": [],
+    "sharedNpshr": [],
+    "verification": null,
+    "notes": [
+      "Indexed from chart and contents page. Hydraulic traces not verified for selection."
+    ],
+    "counterpartCurveNumber": "ZO_1701.13.04-1"
+  },
+  {
+    "size": "40-250",
+    "frequency": 50,
+    "rpm": 2950,
+    "poles": 2,
+    "curveNumber": "ZO_1701.14.01-1",
+    "originalNumber": "1701.14.01/1",
+    "sourceFile": "PerformanceCurve_ZO_50HZ_20070328.pdf",
+    "sourceSha256": "6074224febdde2cc4915d255bf4481f76b245c95c432295f98e675907acdac00",
+    "page": 14,
+    "specificSpeed": 11.9,
+    "maxSolidMm": 10.0,
+    "dischargeMm": 40,
+    "suctionMm": 80,
+    "clearance": "Standard",
+    "pumpTypes": [
+      "ZAO",
+      "ZEO"
+    ],
+    "impellers": [],
+    "sharedNpshr": [],
+    "verification": null,
+    "notes": [
+      "Indexed from chart and contents page. Hydraulic traces not verified for selection."
+    ],
+    "counterpartCurveNumber": "ZO_1701.14.03-1"
+  },
+  {
+    "size": "40-250",
+    "frequency": 50,
+    "rpm": 1475,
+    "poles": 4,
+    "curveNumber": "ZO_1701.14.02-1",
+    "originalNumber": "1701.14.02/1",
+    "sourceFile": "PerformanceCurve_ZO_50HZ_20070328.pdf",
+    "sourceSha256": "6074224febdde2cc4915d255bf4481f76b245c95c432295f98e675907acdac00",
+    "page": 15,
+    "specificSpeed": 11.9,
+    "maxSolidMm": 10.0,
+    "dischargeMm": 40,
+    "suctionMm": 80,
+    "clearance": "Standard",
+    "pumpTypes": [
+      "ZAO",
+      "ZEO"
+    ],
+    "impellers": [],
+    "sharedNpshr": [],
+    "verification": null,
+    "notes": [
+      "Indexed from chart and contents page. Hydraulic traces not verified for selection."
+    ],
+    "counterpartCurveNumber": "ZO_1701.14.04-1"
+  },
+  {
+    "size": "40-315",
+    "frequency": 50,
+    "rpm": 2950,
+    "poles": 2,
+    "curveNumber": "ZO_1701.15.01-1",
+    "originalNumber": "1701.15.01/1",
+    "sourceFile": "PerformanceCurve_ZO_50HZ_20070328.pdf",
+    "sourceSha256": "6074224febdde2cc4915d255bf4481f76b245c95c432295f98e675907acdac00",
+    "page": 16,
+    "specificSpeed": null,
+    "maxSolidMm": null,
+    "dischargeMm": 40,
+    "suctionMm": 80,
+    "clearance": "Standard",
+    "pumpTypes": [
+      "ZAO",
+      "ZEO"
+    ],
+    "impellers": [],
+    "sharedNpshr": [],
+    "verification": null,
+    "notes": [
+      "Indexed from chart and contents page. Hydraulic traces not verified for selection."
+    ],
+    "counterpartCurveNumber": null
+  },
+  {
+    "size": "40-315",
+    "frequency": 50,
+    "rpm": 1475,
+    "poles": 4,
+    "curveNumber": "ZO_1701.15.02-1",
+    "originalNumber": "1701.15.02/1",
+    "sourceFile": "PerformanceCurve_ZO_50HZ_20070328.pdf",
+    "sourceSha256": "6074224febdde2cc4915d255bf4481f76b245c95c432295f98e675907acdac00",
+    "page": 17,
+    "specificSpeed": 9.0,
+    "maxSolidMm": null,
+    "dischargeMm": 40,
+    "suctionMm": 80,
+    "clearance": "Standard",
+    "pumpTypes": [
+      "ZAO",
+      "ZEO"
+    ],
+    "impellers": [],
+    "sharedNpshr": [],
+    "verification": null,
+    "notes": [
+      "Indexed from chart and contents page. Hydraulic traces not verified for selection."
+    ],
+    "counterpartCurveNumber": "ZO_1701.15.04-1"
+  },
+  {
+    "size": "50-160",
+    "frequency": 50,
+    "rpm": 2950,
+    "poles": 2,
+    "curveNumber": "ZO_1701.16.01-1",
+    "originalNumber": "1701.16.01/1",
+    "sourceFile": "PerformanceCurve_ZO_50HZ_20070328.pdf",
+    "sourceSha256": "6074224febdde2cc4915d255bf4481f76b245c95c432295f98e675907acdac00",
+    "page": 18,
+    "specificSpeed": 24.0,
+    "maxSolidMm": 11.0,
+    "dischargeMm": 50,
+    "suctionMm": 80,
+    "clearance": "Standard",
+    "pumpTypes": [
+      "ZAO",
+      "ZEO"
+    ],
+    "impellers": [],
+    "sharedNpshr": [],
+    "verification": null,
+    "notes": [
+      "Indexed from chart and contents page. Hydraulic traces not verified for selection."
+    ],
+    "counterpartCurveNumber": "ZO_1701.16.03-1"
+  },
+  {
+    "size": "50-160",
+    "frequency": 50,
+    "rpm": 1475,
+    "poles": 4,
+    "curveNumber": "ZO_1701.16.02-1",
+    "originalNumber": "1701.16.02/1",
+    "sourceFile": "PerformanceCurve_ZO_50HZ_20070328.pdf",
+    "sourceSha256": "6074224febdde2cc4915d255bf4481f76b245c95c432295f98e675907acdac00",
+    "page": 19,
+    "specificSpeed": 24.0,
+    "maxSolidMm": 11.0,
+    "dischargeMm": 50,
+    "suctionMm": 80,
+    "clearance": "Standard",
+    "pumpTypes": [
+      "ZAO",
+      "ZEO"
+    ],
+    "impellers": [],
+    "sharedNpshr": [],
+    "verification": null,
+    "notes": [
+      "Indexed from chart and contents page. Hydraulic traces not verified for selection."
+    ],
+    "counterpartCurveNumber": "ZO_1701.16.04-1"
+  },
+  {
+    "size": "50-200",
+    "frequency": 50,
+    "rpm": 2950,
+    "poles": 2,
+    "curveNumber": "ZO_1701.17.01-1",
+    "originalNumber": "1701.17.01/1",
+    "sourceFile": "PerformanceCurve_ZO_50HZ_20070328.pdf",
+    "sourceSha256": "6074224febdde2cc4915d255bf4481f76b245c95c432295f98e675907acdac00",
+    "page": 20,
+    "specificSpeed": null,
+    "maxSolidMm": 13.0,
+    "dischargeMm": 50,
+    "suctionMm": 80,
+    "clearance": "Standard",
+    "pumpTypes": [
+      "ZAO",
+      "ZEO"
+    ],
+    "impellers": [],
+    "sharedNpshr": [],
+    "verification": null,
+    "notes": [
+      "Indexed from chart and contents page. Hydraulic traces not verified for selection."
+    ],
+    "counterpartCurveNumber": "ZO_1701.17.03-1"
+  },
+  {
+    "size": "50-200",
+    "frequency": 50,
+    "rpm": 1475,
+    "poles": 4,
+    "curveNumber": "ZO_1701.17.02-1",
+    "originalNumber": "1701.17.02/1",
+    "sourceFile": "PerformanceCurve_ZO_50HZ_20070328.pdf",
+    "sourceSha256": "6074224febdde2cc4915d255bf4481f76b245c95c432295f98e675907acdac00",
+    "page": 21,
+    "specificSpeed": 19.9,
+    "maxSolidMm": 13.0,
+    "dischargeMm": 50,
+    "suctionMm": 80,
+    "clearance": "Standard",
+    "pumpTypes": [
+      "ZAO",
+      "ZEO"
+    ],
+    "impellers": [],
+    "sharedNpshr": [],
+    "verification": null,
+    "notes": [
+      "Indexed from chart and contents page. Hydraulic traces not verified for selection."
+    ],
+    "counterpartCurveNumber": "ZO_1701.17.04-1"
+  },
+  {
+    "size": "50-250",
+    "frequency": 50,
+    "rpm": 2950,
+    "poles": 2,
+    "curveNumber": "ZO_1701.18.01-1",
+    "originalNumber": "1701.18.01/1",
+    "sourceFile": "PerformanceCurve_ZO_50HZ_20070328.pdf",
+    "sourceSha256": "6074224febdde2cc4915d255bf4481f76b245c95c432295f98e675907acdac00",
+    "page": 22,
+    "specificSpeed": 15.7,
+    "maxSolidMm": 12.0,
+    "dischargeMm": 50,
+    "suctionMm": 80,
+    "clearance": "Standard",
+    "pumpTypes": [
+      "ZAO",
+      "ZEO"
+    ],
+    "impellers": [],
+    "sharedNpshr": [],
+    "verification": null,
+    "notes": [
+      "Indexed from chart and contents page. Hydraulic traces not verified for selection."
+    ],
+    "counterpartCurveNumber": "ZO_1701.18.03-1"
+  },
+  {
+    "size": "50-250",
+    "frequency": 50,
+    "rpm": 1475,
+    "poles": 4,
+    "curveNumber": "ZO_1701.18.02-1",
+    "originalNumber": "1701.18.02/1",
+    "sourceFile": "PerformanceCurve_ZO_50HZ_20070328.pdf",
+    "sourceSha256": "6074224febdde2cc4915d255bf4481f76b245c95c432295f98e675907acdac00",
+    "page": 23,
+    "specificSpeed": 15.7,
+    "maxSolidMm": 12.0,
+    "dischargeMm": 50,
+    "suctionMm": 80,
+    "clearance": "Standard",
+    "pumpTypes": [
+      "ZAO",
+      "ZEO"
+    ],
+    "impellers": [],
+    "sharedNpshr": [],
+    "verification": null,
+    "notes": [
+      "Indexed from chart and contents page. Hydraulic traces not verified for selection."
+    ],
+    "counterpartCurveNumber": "ZO_1701.18.04-1"
+  },
+  {
+    "size": "50-315",
+    "frequency": 50,
+    "rpm": 2950,
+    "poles": 2,
+    "curveNumber": "ZO_1701.19.01-2",
+    "originalNumber": "1701.19.01/2",
+    "sourceFile": "PerformanceCurve_ZO_50HZ_20070328.pdf",
+    "sourceSha256": "6074224febdde2cc4915d255bf4481f76b245c95c432295f98e675907acdac00",
+    "page": 24,
+    "specificSpeed": null,
+    "maxSolidMm": 10.0,
+    "dischargeMm": 50,
+    "suctionMm": 100,
+    "clearance": "Standard",
+    "pumpTypes": [
+      "ZAO",
+      "ZEO"
+    ],
+    "impellers": [],
+    "sharedNpshr": [],
+    "verification": null,
+    "notes": [
+      "Indexed from chart and contents page. Hydraulic traces not verified for selection."
+    ],
+    "counterpartCurveNumber": null
+  },
+  {
+    "size": "50-315",
+    "frequency": 50,
+    "rpm": 1475,
+    "poles": 4,
+    "curveNumber": "ZO_1701.19.02-2",
+    "originalNumber": "1701.19.02/2",
+    "sourceFile": "PerformanceCurve_ZO_50HZ_20070328.pdf",
+    "sourceSha256": "6074224febdde2cc4915d255bf4481f76b245c95c432295f98e675907acdac00",
+    "page": 25,
+    "specificSpeed": 12.3,
+    "maxSolidMm": 10.0,
+    "dischargeMm": 50,
+    "suctionMm": 100,
+    "clearance": "Standard",
+    "pumpTypes": [
+      "ZAO",
+      "ZEO"
+    ],
+    "impellers": [],
+    "sharedNpshr": [],
+    "verification": null,
+    "notes": [
+      "Indexed from chart and contents page. Hydraulic traces not verified for selection."
+    ],
+    "counterpartCurveNumber": "ZO_1701.19.04-1"
+  },
+  {
+    "size": "50-400",
+    "frequency": 50,
+    "rpm": 1475,
+    "poles": 4,
+    "curveNumber": "ZO_1701.21.02-1",
+    "originalNumber": "1701.21.02/1",
+    "sourceFile": "PerformanceCurve_ZO_50HZ_20070328.pdf",
+    "sourceSha256": "6074224febdde2cc4915d255bf4481f76b245c95c432295f98e675907acdac00",
+    "page": 26,
+    "specificSpeed": 11.2,
+    "maxSolidMm": 11.0,
+    "dischargeMm": 50,
+    "suctionMm": 100,
+    "clearance": "Standard",
+    "pumpTypes": [
+      "ZAO",
+      "ZEO"
+    ],
+    "impellers": [],
+    "sharedNpshr": [],
+    "verification": null,
+    "notes": [
+      "Indexed from chart and contents page. Hydraulic traces not verified for selection."
+    ],
+    "counterpartCurveNumber": "ZO_1701.21.04-1"
+  },
+  {
+    "size": "80-160",
+    "frequency": 50,
+    "rpm": 2950,
+    "poles": 2,
+    "curveNumber": "ZO_1701.22.01-1",
+    "originalNumber": "1701.22.01/1",
+    "sourceFile": "PerformanceCurve_ZO_50HZ_20070328.pdf",
+    "sourceSha256": "6074224febdde2cc4915d255bf4481f76b245c95c432295f98e675907acdac00",
+    "page": 28,
+    "specificSpeed": null,
+    "maxSolidMm": 14.0,
+    "dischargeMm": 80,
+    "suctionMm": 100,
+    "clearance": "Standard",
+    "pumpTypes": [
+      "ZAO",
+      "ZEO"
+    ],
+    "impellers": [],
+    "sharedNpshr": [],
+    "verification": null,
+    "notes": [
+      "Indexed from chart and contents page. Hydraulic traces not verified for selection."
+    ],
+    "counterpartCurveNumber": "ZO_1701.22.03-1"
+  },
+  {
+    "size": "80-160",
+    "frequency": 50,
+    "rpm": 1475,
+    "poles": 4,
+    "curveNumber": "ZO_1701.22.02-1",
+    "originalNumber": "1701.22.02/1",
+    "sourceFile": "PerformanceCurve_ZO_50HZ_20070328.pdf",
+    "sourceSha256": "6074224febdde2cc4915d255bf4481f76b245c95c432295f98e675907acdac00",
+    "page": 29,
+    "specificSpeed": 36.5,
+    "maxSolidMm": 14.0,
+    "dischargeMm": 80,
+    "suctionMm": 100,
+    "clearance": "Standard",
+    "pumpTypes": [
+      "ZAO",
+      "ZEO"
+    ],
+    "impellers": [],
+    "sharedNpshr": [],
+    "verification": null,
+    "notes": [
+      "Indexed from chart and contents page. Hydraulic traces not verified for selection."
+    ],
+    "counterpartCurveNumber": "ZO_1701.22.04-1"
+  },
+  {
+    "size": "80-200",
+    "frequency": 50,
+    "rpm": 2950,
+    "poles": 2,
+    "curveNumber": "ZO_1701.23.01-1",
+    "originalNumber": "1701.23.01/1",
+    "sourceFile": "PerformanceCurve_ZO_50HZ_20070328.pdf",
+    "sourceSha256": "6074224febdde2cc4915d255bf4481f76b245c95c432295f98e675907acdac00",
+    "page": 30,
+    "specificSpeed": 28.1,
+    "maxSolidMm": 16.0,
+    "dischargeMm": 80,
+    "suctionMm": 100,
+    "clearance": "Standard",
+    "pumpTypes": [
+      "ZAO",
+      "ZEO"
+    ],
+    "impellers": [],
+    "sharedNpshr": [],
+    "verification": null,
+    "notes": [
+      "Indexed from chart and contents page. Hydraulic traces not verified for selection."
+    ],
+    "counterpartCurveNumber": "ZO_1701.23.03-1"
+  },
+  {
+    "size": "80-200",
+    "frequency": 50,
+    "rpm": 1475,
+    "poles": 4,
+    "curveNumber": "ZO_1701.23.02-1",
+    "originalNumber": "1701.23.02/1",
+    "sourceFile": "PerformanceCurve_ZO_50HZ_20070328.pdf",
+    "sourceSha256": "6074224febdde2cc4915d255bf4481f76b245c95c432295f98e675907acdac00",
+    "page": 31,
+    "specificSpeed": 28.1,
+    "maxSolidMm": 16.0,
+    "dischargeMm": 80,
+    "suctionMm": 100,
+    "clearance": "Standard",
+    "pumpTypes": [
+      "ZAO",
+      "ZEO"
+    ],
+    "impellers": [],
+    "sharedNpshr": [],
+    "verification": null,
+    "notes": [
+      "Indexed from chart and contents page. Hydraulic traces not verified for selection."
+    ],
+    "counterpartCurveNumber": "ZO_1701.23.04-1"
+  },
+  {
+    "size": "80-250",
+    "frequency": 50,
+    "rpm": 2950,
+    "poles": 2,
+    "curveNumber": "ZO_1701.24.01-1",
+    "originalNumber": "1701.24.01/1",
+    "sourceFile": "PerformanceCurve_ZO_50HZ_20070328.pdf",
+    "sourceSha256": "6074224febdde2cc4915d255bf4481f76b245c95c432295f98e675907acdac00",
+    "page": 32,
+    "specificSpeed": null,
+    "maxSolidMm": 16.0,
+    "dischargeMm": 80,
+    "suctionMm": 100,
+    "clearance": "Standard",
+    "pumpTypes": [
+      "ZAO",
+      "ZEO"
+    ],
+    "impellers": [],
+    "sharedNpshr": [],
+    "verification": null,
+    "notes": [
+      "Indexed from chart and contents page. Hydraulic traces not verified for selection."
+    ],
+    "counterpartCurveNumber": "ZO_1701.24.03-1"
+  },
+  {
+    "size": "80-250",
+    "frequency": 50,
+    "rpm": 1475,
+    "poles": 4,
+    "curveNumber": "ZO_1701.24.02-1",
+    "originalNumber": "1701.24.02/1",
+    "sourceFile": "PerformanceCurve_ZO_50HZ_20070328.pdf",
+    "sourceSha256": "6074224febdde2cc4915d255bf4481f76b245c95c432295f98e675907acdac00",
+    "page": 33,
+    "specificSpeed": 21.0,
+    "maxSolidMm": 16.0,
+    "dischargeMm": 80,
+    "suctionMm": 100,
+    "clearance": "Standard",
+    "pumpTypes": [
+      "ZAO",
+      "ZEO"
+    ],
+    "impellers": [],
+    "sharedNpshr": [],
+    "verification": null,
+    "notes": [
+      "Indexed from chart and contents page. Hydraulic traces not verified for selection."
+    ],
+    "counterpartCurveNumber": "ZO_1701.24.04-1"
+  },
+  {
+    "size": "80-315",
+    "frequency": 50,
+    "rpm": 2950,
+    "poles": 2,
+    "curveNumber": "ZO_1701.25.01-1",
+    "originalNumber": "1701.25.01/1",
+    "sourceFile": "PerformanceCurve_ZO_50HZ_20070328.pdf",
+    "sourceSha256": "6074224febdde2cc4915d255bf4481f76b245c95c432295f98e675907acdac00",
+    "page": 34,
+    "specificSpeed": 15.6,
+    "maxSolidMm": 14.0,
+    "dischargeMm": 80,
+    "suctionMm": 100,
+    "clearance": "Standard",
+    "pumpTypes": [
+      "ZAO",
+      "ZEO"
+    ],
+    "impellers": [],
+    "sharedNpshr": [],
+    "verification": null,
+    "notes": [
+      "Indexed from chart and contents page. Hydraulic traces not verified for selection."
+    ],
+    "counterpartCurveNumber": null
+  },
+  {
+    "size": "80-315",
+    "frequency": 50,
+    "rpm": 1475,
+    "poles": 4,
+    "curveNumber": "ZO_1701.25.02-1",
+    "originalNumber": "1701.25.02/1",
+    "sourceFile": "PerformanceCurve_ZO_50HZ_20070328.pdf",
+    "sourceSha256": "6074224febdde2cc4915d255bf4481f76b245c95c432295f98e675907acdac00",
+    "page": 35,
+    "specificSpeed": 15.6,
+    "maxSolidMm": 14.0,
+    "dischargeMm": 80,
+    "suctionMm": 100,
+    "clearance": "Standard",
+    "pumpTypes": [
+      "ZAO",
+      "ZEO"
+    ],
+    "impellers": [],
+    "sharedNpshr": [],
+    "verification": null,
+    "notes": [
+      "Indexed from chart and contents page. Hydraulic traces not verified for selection."
+    ],
+    "counterpartCurveNumber": "ZO_1701.25.04-1"
+  },
+  {
+    "size": "80-400",
+    "frequency": 50,
+    "rpm": 1475,
+    "poles": 4,
+    "curveNumber": "ZO_1701.26.02-02",
+    "originalNumber": "1701.26.02/02",
+    "sourceFile": "PerformanceCurve_ZO_50HZ_20070328.pdf",
+    "sourceSha256": "6074224febdde2cc4915d255bf4481f76b245c95c432295f98e675907acdac00",
+    "page": 36,
+    "specificSpeed": null,
+    "maxSolidMm": 14.0,
+    "dischargeMm": 80,
+    "suctionMm": 100,
+    "clearance": "Standard",
+    "pumpTypes": [
+      "ZAO",
+      "ZEO"
+    ],
+    "impellers": [],
+    "sharedNpshr": [],
+    "verification": null,
+    "notes": [
+      "Indexed from chart and contents page. Hydraulic traces not verified for selection."
+    ],
+    "counterpartCurveNumber": "ZO_1701.26.04-02"
+  },
+  {
+    "size": "100-160",
+    "frequency": 50,
+    "rpm": 2950,
+    "poles": 2,
+    "curveNumber": "ZO_1701.27.01-1",
+    "originalNumber": "1701.27.01/1",
+    "sourceFile": "PerformanceCurve_ZO_50HZ_20070328.pdf",
+    "sourceSha256": "6074224febdde2cc4915d255bf4481f76b245c95c432295f98e675907acdac00",
+    "page": 37,
+    "specificSpeed": 55.7,
+    "maxSolidMm": 12.0,
+    "dischargeMm": 100,
+    "suctionMm": 100,
+    "clearance": "Standard",
+    "pumpTypes": [
+      "ZAO",
+      "ZEO"
+    ],
+    "impellers": [],
+    "sharedNpshr": [],
+    "verification": null,
+    "notes": [
+      "Indexed from chart and contents page. Hydraulic traces not verified for selection."
+    ],
+    "counterpartCurveNumber": "ZO_1701.27.03-1"
+  },
+  {
+    "size": "100-160",
+    "frequency": 50,
+    "rpm": 1475,
+    "poles": 4,
+    "curveNumber": "ZO_1701.27.02-1",
+    "originalNumber": "1701.27.02/1",
+    "sourceFile": "PerformanceCurve_ZO_50HZ_20070328.pdf",
+    "sourceSha256": "6074224febdde2cc4915d255bf4481f76b245c95c432295f98e675907acdac00",
+    "page": 38,
+    "specificSpeed": 55.7,
+    "maxSolidMm": 12.0,
+    "dischargeMm": 100,
+    "suctionMm": 100,
+    "clearance": "Standard",
+    "pumpTypes": [
+      "ZAO",
+      "ZEO"
+    ],
+    "impellers": [],
+    "sharedNpshr": [],
+    "verification": null,
+    "notes": [
+      "Indexed from chart and contents page. Hydraulic traces not verified for selection."
+    ],
+    "counterpartCurveNumber": "ZO_1701.27.04-1"
+  },
+  {
+    "size": "100-200",
+    "frequency": 50,
+    "rpm": 2950,
+    "poles": 2,
+    "curveNumber": "ZO_1701.28.01-02",
+    "originalNumber": "1701.28.01/02",
+    "sourceFile": "PerformanceCurve_ZO_50HZ_20070328.pdf",
+    "sourceSha256": "6074224febdde2cc4915d255bf4481f76b245c95c432295f98e675907acdac00",
+    "page": 39,
+    "specificSpeed": null,
+    "maxSolidMm": null,
+    "dischargeMm": 100,
+    "suctionMm": 100,
+    "clearance": "Standard",
+    "pumpTypes": [
+      "ZAO",
+      "ZEO"
+    ],
+    "impellers": [],
+    "sharedNpshr": [],
+    "verification": null,
+    "notes": [
+      "Indexed from chart and contents page. Hydraulic traces not verified for selection."
+    ],
+    "counterpartCurveNumber": "ZO_1701.28.03-02"
+  },
+  {
+    "size": "100-200",
+    "frequency": 50,
+    "rpm": 1475,
+    "poles": 4,
+    "curveNumber": "ZO_1701.28.02-02",
+    "originalNumber": "1701.28.02/02",
+    "sourceFile": "PerformanceCurve_ZO_50HZ_20070328.pdf",
+    "sourceSha256": "6074224febdde2cc4915d255bf4481f76b245c95c432295f98e675907acdac00",
+    "page": 40,
+    "specificSpeed": null,
+    "maxSolidMm": null,
+    "dischargeMm": 100,
+    "suctionMm": 100,
+    "clearance": "Standard",
+    "pumpTypes": [
+      "ZAO",
+      "ZEO"
+    ],
+    "impellers": [],
+    "sharedNpshr": [],
+    "verification": null,
+    "notes": [
+      "Indexed from chart and contents page. Hydraulic traces not verified for selection."
+    ],
+    "counterpartCurveNumber": "ZO_1701.28.04-02"
+  },
+  {
+    "size": "100-250",
+    "frequency": 50,
+    "rpm": 2950,
+    "poles": 2,
+    "curveNumber": "ZO_1701.29.01-1",
+    "originalNumber": "1701.29.01/1",
+    "sourceFile": "PerformanceCurve_ZO_50HZ_20070328.pdf",
+    "sourceSha256": "6074224febdde2cc4915d255bf4481f76b245c95c432295f98e675907acdac00",
+    "page": 41,
+    "specificSpeed": 28.0,
+    "maxSolidMm": 17.5,
+    "dischargeMm": 100,
+    "suctionMm": 150,
+    "clearance": "Standard",
+    "pumpTypes": [
+      "ZAO",
+      "ZEO"
+    ],
+    "impellers": [
+      {
+        "diameterMm": 200.0,
+        "head": [
+          [
+            0,
+            53.589744
+          ],
+          [
+            50,
+            52.051282
+          ],
+          [
+            100,
+            47.948718
+          ],
+          [
+            150,
+            40.25641
+          ],
+          [
+            200,
+            28.717949
+          ]
+        ],
+        "power": [
+          [
+            0,
+            17.021277
+          ],
+          [
+            50,
+            20.0
+          ],
+          [
+            100,
+            24.255319
+          ],
+          [
+            150,
+            26.382979
+          ],
+          [
+            200,
+            26.808511
+          ]
+        ],
+        "npshr": [
+          [
+            40,
+            2.043796
+          ],
+          [
+            80,
+            2.29927
+          ],
+          [
+            120,
+            2.810219
+          ],
+          [
+            160,
+            3.474453
+          ],
+          [
+            200,
+            4.80292
+          ]
+        ]
+      },
+      {
+        "diameterMm": 225.0,
+        "head": [
+          [
+            0,
+            68.461538
+          ],
+          [
+            50,
+            66.410256
+          ],
+          [
+            100,
+            63.589744
+          ],
+          [
+            150,
+            57.179487
+          ],
+          [
+            200,
+            46.666667
+          ],
+          [
+            250,
+            36.666667
+          ]
+        ],
+        "power": [
+          [
+            0,
+            22.978723
+          ],
+          [
+            50,
+            26.382979
+          ],
+          [
+            100,
+            31.489362
+          ],
+          [
+            150,
+            35.744681
+          ],
+          [
+            200,
+            38.723404
+          ],
+          [
+            250,
+            40.425532
+          ]
+        ],
+        "npshr": []
+      },
+      {
+        "diameterMm": 240.0,
+        "head": [
+          [
+            0,
+            78.717949
+          ],
+          [
+            50,
+            77.179487
+          ],
+          [
+            100,
+            74.358974
+          ],
+          [
+            150,
+            68.717949
+          ],
+          [
+            200,
+            60.25641
+          ],
+          [
+            250,
+            49.74359
+          ]
+        ],
+        "power": [
+          [
+            0,
+            29.361702
+          ],
+          [
+            50,
+            31.914894
+          ],
+          [
+            100,
+            37.021277
+          ],
+          [
+            150,
+            42.553191
+          ],
+          [
+            200,
+            48.510638
+          ],
+          [
+            250,
+            51.489362
+          ]
+        ],
+        "npshr": []
+      },
+      {
+        "diameterMm": 250.0,
+        "head": [
+          [
+            0,
+            88.205128
+          ],
+          [
+            50,
+            86.923077
+          ],
+          [
+            100,
+            85.384615
+          ],
+          [
+            150,
+            80.512821
+          ],
+          [
+            200,
+            73.846154
+          ],
+          [
+            250,
+            64.358974
+          ]
+        ],
+        "power": [
+          [
+            0,
+            34.468085
+          ],
+          [
+            50,
+            37.446809
+          ],
+          [
+            100,
+            44.680851
+          ],
+          [
+            150,
+            49.361702
+          ],
+          [
+            200,
+            56.170213
+          ],
+          [
+            250,
+            61.276596
+          ]
+        ],
+        "npshr": []
+      },
+      {
+        "diameterMm": 259.0,
+        "head": [
+          [
+            0,
+            94.102564
+          ],
+          [
+            50,
+            93.333333
+          ],
+          [
+            100,
+            91.794872
+          ],
+          [
+            150,
+            88.461538
+          ],
+          [
+            200,
+            81.794872
+          ],
+          [
+            250,
+            72.051282
+          ],
+          [
+            300,
+            59.74359
+          ]
+        ],
+        "power": [
+          [
+            0,
+            39.574468
+          ],
+          [
+            50,
+            42.978723
+          ],
+          [
+            100,
+            47.659574
+          ],
+          [
+            150,
+            55.744681
+          ],
+          [
+            200,
+            62.978723
+          ],
+          [
+            250,
+            69.787234
+          ],
+          [
+            300,
+            77.87234
+          ]
+        ],
+        "npshr": [
+          [
+            40,
+            2.043796
+          ],
+          [
+            80,
+            2.29927
+          ],
+          [
+            120,
+            2.810219
+          ],
+          [
+            160,
+            3.423358
+          ],
+          [
+            200,
+            4.291971
+          ],
+          [
+            240,
+            5.262774
+          ],
+          [
+            280,
+            6.437956
+          ]
+        ]
+      }
+    ],
+    "sharedNpshr": [],
+    "verification": {
+      "headDeviationPercent": 2.08,
+      "powerDeviationPercent": 1.52,
+      "npshrDeviationPercent": 1.83,
+      "points": {
+        "head": 50,
+        "power": 50,
+        "npshr": 20
+      },
+      "pairedCurveNumber": "ZO_1701.29.03-1"
+    },
+    "notes": [
+      "Digitized manufacturer scan. Water duty at published RPM and Standard clearance only.",
+      "Efficiency derived from the source head and shaft power. NPSHr uses this sheet, not speed-scaled data from the paired sheet."
+    ],
+    "counterpartCurveNumber": "ZO_1701.29.03-1"
+  },
+  {
+    "size": "100-250",
+    "frequency": 50,
+    "rpm": 1475,
+    "poles": 4,
+    "curveNumber": "ZO_1701.29.02-1",
+    "originalNumber": "1701.29.02/1",
+    "sourceFile": "PerformanceCurve_ZO_50HZ_20070328.pdf",
+    "sourceSha256": "6074224febdde2cc4915d255bf4481f76b245c95c432295f98e675907acdac00",
+    "page": 42,
+    "specificSpeed": 28.0,
+    "maxSolidMm": 17.5,
+    "dischargeMm": 100,
+    "suctionMm": 150,
+    "clearance": "Standard",
+    "pumpTypes": [
+      "ZAO",
+      "ZEO"
+    ],
+    "impellers": [],
+    "sharedNpshr": [],
+    "verification": null,
+    "notes": [
+      "Indexed from chart and contents page. Hydraulic traces not verified for selection."
+    ],
+    "counterpartCurveNumber": "ZO_1701.29.04-1"
+  },
+  {
+    "size": "100-315",
+    "frequency": 50,
+    "rpm": 2950,
+    "poles": 2,
+    "curveNumber": "ZO_1701.31.01-1",
+    "originalNumber": "1701.31.01/1",
+    "sourceFile": "PerformanceCurve_ZO_50HZ_20070328.pdf",
+    "sourceSha256": "6074224febdde2cc4915d255bf4481f76b245c95c432295f98e675907acdac00",
+    "page": 43,
+    "specificSpeed": null,
+    "maxSolidMm": 23.0,
+    "dischargeMm": 100,
+    "suctionMm": 150,
+    "clearance": "Standard",
+    "pumpTypes": [
+      "ZAO",
+      "ZEO"
+    ],
+    "impellers": [],
+    "sharedNpshr": [],
+    "verification": null,
+    "notes": [
+      "Indexed from chart and contents page. Hydraulic traces not verified for selection."
+    ],
+    "counterpartCurveNumber": null
+  },
+  {
+    "size": "100-315",
+    "frequency": 50,
+    "rpm": 1475,
+    "poles": 4,
+    "curveNumber": "ZO_1701.31.02-1",
+    "originalNumber": "1701.31.02/1",
+    "sourceFile": "PerformanceCurve_ZO_50HZ_20070328.pdf",
+    "sourceSha256": "6074224febdde2cc4915d255bf4481f76b245c95c432295f98e675907acdac00",
+    "page": 44,
+    "specificSpeed": null,
+    "maxSolidMm": 23.0,
+    "dischargeMm": 100,
+    "suctionMm": 150,
+    "clearance": "Standard",
+    "pumpTypes": [
+      "ZAO",
+      "ZEO"
+    ],
+    "impellers": [],
+    "sharedNpshr": [],
+    "verification": null,
+    "notes": [
+      "Indexed from chart and contents page. Hydraulic traces not verified for selection."
+    ],
+    "counterpartCurveNumber": "ZO_1701.31.04-1"
+  },
+  {
+    "size": "100-400",
+    "frequency": 50,
+    "rpm": 1475,
+    "poles": 4,
+    "curveNumber": "ZO_1701.32.02-02",
+    "originalNumber": "1701.32.02/02",
+    "sourceFile": "PerformanceCurve_ZO_50HZ_20070328.pdf",
+    "sourceSha256": "6074224febdde2cc4915d255bf4481f76b245c95c432295f98e675907acdac00",
+    "page": 45,
+    "specificSpeed": 16.4,
+    "maxSolidMm": null,
+    "dischargeMm": 100,
+    "suctionMm": 150,
+    "clearance": "Standard",
+    "pumpTypes": [
+      "ZAO",
+      "ZEO"
+    ],
+    "impellers": [],
+    "sharedNpshr": [],
+    "verification": null,
+    "notes": [
+      "Indexed from chart and contents page. Hydraulic traces not verified for selection."
+    ],
+    "counterpartCurveNumber": "ZO_1701.32.04-02"
+  },
+  {
+    "size": "100-500",
+    "frequency": 50,
+    "rpm": 1475,
+    "poles": 4,
+    "curveNumber": "ZO_1701.33.02-1",
+    "originalNumber": "1701.33.02/1",
+    "sourceFile": "PerformanceCurve_ZO_50HZ_20070328.pdf",
+    "sourceSha256": "6074224febdde2cc4915d255bf4481f76b245c95c432295f98e675907acdac00",
+    "page": 46,
+    "specificSpeed": null,
+    "maxSolidMm": 17.0,
+    "dischargeMm": null,
+    "suctionMm": null,
+    "clearance": "Standard",
+    "pumpTypes": [
+      "ZAO",
+      "ZEO"
+    ],
+    "impellers": [],
+    "sharedNpshr": [],
+    "verification": null,
+    "notes": [
+      "Indexed from chart and contents page. Hydraulic traces not verified for selection."
+    ],
+    "counterpartCurveNumber": null
+  },
+  {
+    "size": "150-200",
+    "frequency": 50,
+    "rpm": 2950,
+    "poles": 2,
+    "curveNumber": "ZO_1701.34.01-01",
+    "originalNumber": "1701.34.01/01",
+    "sourceFile": "PerformanceCurve_ZO_50HZ_20070328.pdf",
+    "sourceSha256": "6074224febdde2cc4915d255bf4481f76b245c95c432295f98e675907acdac00",
+    "page": 47,
+    "specificSpeed": 54.8,
+    "maxSolidMm": null,
+    "dischargeMm": 150,
+    "suctionMm": 150,
+    "clearance": "Standard",
+    "pumpTypes": [
+      "ZAO",
+      "ZEO"
+    ],
+    "impellers": [],
+    "sharedNpshr": [],
+    "verification": null,
+    "notes": [
+      "Indexed from chart and contents page. Hydraulic traces not verified for selection."
+    ],
+    "counterpartCurveNumber": "ZO_1701.34.03-02"
+  },
+  {
+    "size": "150-200",
+    "frequency": 50,
+    "rpm": 1475,
+    "poles": 4,
+    "curveNumber": "ZO_1701.34.02-01",
+    "originalNumber": "1701.34.02/01",
+    "sourceFile": "PerformanceCurve_ZO_50HZ_20070328.pdf",
+    "sourceSha256": "6074224febdde2cc4915d255bf4481f76b245c95c432295f98e675907acdac00",
+    "page": 48,
+    "specificSpeed": 54.8,
+    "maxSolidMm": null,
+    "dischargeMm": 150,
+    "suctionMm": 150,
+    "clearance": "Standard",
+    "pumpTypes": [
+      "ZAO",
+      "ZEO"
+    ],
+    "impellers": [],
+    "sharedNpshr": [],
+    "verification": null,
+    "notes": [
+      "Indexed from chart and contents page. Hydraulic traces not verified for selection."
+    ],
+    "counterpartCurveNumber": "ZO_1701.34.04-02"
+  },
+  {
+    "size": "150-250",
+    "frequency": 50,
+    "rpm": 2950,
+    "poles": 2,
+    "curveNumber": "ZO_1701.35.01-1",
+    "originalNumber": "1701.35.01/1",
+    "sourceFile": "PerformanceCurve_ZO_50HZ_20070328.pdf",
+    "sourceSha256": "6074224febdde2cc4915d255bf4481f76b245c95c432295f98e675907acdac00",
+    "page": 49,
+    "specificSpeed": null,
+    "maxSolidMm": null,
+    "dischargeMm": 150,
+    "suctionMm": 150,
+    "clearance": "Standard",
+    "pumpTypes": [
+      "ZAO",
+      "ZEO"
+    ],
+    "impellers": [],
+    "sharedNpshr": [],
+    "verification": null,
+    "notes": [
+      "Indexed from chart and contents page. Hydraulic traces not verified for selection."
+    ],
+    "counterpartCurveNumber": "ZO_1701.35.03-1"
+  },
+  {
+    "size": "150-250",
+    "frequency": 50,
+    "rpm": 1475,
+    "poles": 4,
+    "curveNumber": "ZO_1701.35.02-1",
+    "originalNumber": "1701.35.02/1",
+    "sourceFile": "PerformanceCurve_ZO_50HZ_20070328.pdf",
+    "sourceSha256": "6074224febdde2cc4915d255bf4481f76b245c95c432295f98e675907acdac00",
+    "page": 50,
+    "specificSpeed": null,
+    "maxSolidMm": null,
+    "dischargeMm": 150,
+    "suctionMm": 150,
+    "clearance": "Standard",
+    "pumpTypes": [
+      "ZAO",
+      "ZEO"
+    ],
+    "impellers": [],
+    "sharedNpshr": [],
+    "verification": null,
+    "notes": [
+      "Indexed from chart and contents page. Hydraulic traces not verified for selection."
+    ],
+    "counterpartCurveNumber": "ZO_1701.35.04-1"
+  },
+  {
+    "size": "150-315",
+    "frequency": 50,
+    "rpm": 2950,
+    "poles": 2,
+    "curveNumber": "ZO_1701.36.01-1",
+    "originalNumber": "1701.36.01/1",
+    "sourceFile": "PerformanceCurve_ZO_50HZ_20070328.pdf",
+    "sourceSha256": "6074224febdde2cc4915d255bf4481f76b245c95c432295f98e675907acdac00",
+    "page": 51,
+    "specificSpeed": 28.5,
+    "maxSolidMm": 20.0,
+    "dischargeMm": 150,
+    "suctionMm": 150,
+    "clearance": "Standard",
+    "pumpTypes": [
+      "ZAO",
+      "ZEO"
+    ],
+    "impellers": [],
+    "sharedNpshr": [],
+    "verification": null,
+    "notes": [
+      "Indexed from chart and contents page. Hydraulic traces not verified for selection."
+    ],
+    "counterpartCurveNumber": null
+  },
+  {
+    "size": "150-315",
+    "frequency": 50,
+    "rpm": 1475,
+    "poles": 4,
+    "curveNumber": "ZO_1701.36.02-1",
+    "originalNumber": "1701.36.02/1",
+    "sourceFile": "PerformanceCurve_ZO_50HZ_20070328.pdf",
+    "sourceSha256": "6074224febdde2cc4915d255bf4481f76b245c95c432295f98e675907acdac00",
+    "page": 52,
+    "specificSpeed": 28.5,
+    "maxSolidMm": 20.0,
+    "dischargeMm": 150,
+    "suctionMm": 150,
+    "clearance": "Standard",
+    "pumpTypes": [
+      "ZAO",
+      "ZEO"
+    ],
+    "impellers": [],
+    "sharedNpshr": [],
+    "verification": null,
+    "notes": [
+      "Indexed from chart and contents page. Hydraulic traces not verified for selection."
+    ],
+    "counterpartCurveNumber": "ZO_1701.36.04-1"
+  },
+  {
+    "size": "150-400",
+    "frequency": 50,
+    "rpm": 1475,
+    "poles": 4,
+    "curveNumber": "ZO_1701.37.02-1",
+    "originalNumber": "1701.37.02/1",
+    "sourceFile": "PerformanceCurve_ZO_50HZ_20070328.pdf",
+    "sourceSha256": "6074224febdde2cc4915d255bf4481f76b245c95c432295f98e675907acdac00",
+    "page": 53,
+    "specificSpeed": null,
+    "maxSolidMm": 23.0,
+    "dischargeMm": 150,
+    "suctionMm": 150,
+    "clearance": "Standard",
+    "pumpTypes": [
+      "ZAO",
+      "ZEO"
+    ],
+    "impellers": [],
+    "sharedNpshr": [],
+    "verification": null,
+    "notes": [
+      "Indexed from chart and contents page. Hydraulic traces not verified for selection."
+    ],
+    "counterpartCurveNumber": "ZO_1701.37.04-1"
+  },
+  {
+    "size": "150-500",
+    "frequency": 50,
+    "rpm": 1475,
+    "poles": 4,
+    "curveNumber": "ZO_1701.38.02-1",
+    "originalNumber": "1701.38.02/1",
+    "sourceFile": "PerformanceCurve_ZO_50HZ_20070328.pdf",
+    "sourceSha256": "6074224febdde2cc4915d255bf4481f76b245c95c432295f98e675907acdac00",
+    "page": 54,
+    "specificSpeed": 16.6,
+    "maxSolidMm": 21.0,
+    "dischargeMm": 150,
+    "suctionMm": 150,
+    "clearance": "Standard",
+    "pumpTypes": [
+      "ZAO",
+      "ZEO"
+    ],
+    "impellers": [],
+    "sharedNpshr": [],
+    "verification": null,
+    "notes": [
+      "Indexed from chart and contents page. Hydraulic traces not verified for selection."
+    ],
+    "counterpartCurveNumber": null
+  },
+  {
+    "size": "200-250",
+    "frequency": 50,
+    "rpm": 2950,
+    "poles": 2,
+    "curveNumber": "ZO_1701.42.01-01",
+    "originalNumber": "1701.42.01/01",
+    "sourceFile": "PerformanceCurve_ZO_50HZ_20070328.pdf",
+    "sourceSha256": "6074224febdde2cc4915d255bf4481f76b245c95c432295f98e675907acdac00",
+    "page": 55,
+    "specificSpeed": null,
+    "maxSolidMm": null,
+    "dischargeMm": 200,
+    "suctionMm": 200,
+    "clearance": "Standard",
+    "pumpTypes": [
+      "ZAO",
+      "ZEO"
+    ],
+    "impellers": [],
+    "sharedNpshr": [],
+    "verification": null,
+    "notes": [
+      "Indexed from chart and contents page. Hydraulic traces not verified for selection."
+    ],
+    "counterpartCurveNumber": "ZO_1701.42.03-1"
+  },
+  {
+    "size": "200-250",
+    "frequency": 50,
+    "rpm": 1475,
+    "poles": 4,
+    "curveNumber": "ZO_1701.42.02-01",
+    "originalNumber": "1701.42.02/01",
+    "sourceFile": "PerformanceCurve_ZO_50HZ_20070328.pdf",
+    "sourceSha256": "6074224febdde2cc4915d255bf4481f76b245c95c432295f98e675907acdac00",
+    "page": 56,
+    "specificSpeed": 53.5,
+    "maxSolidMm": null,
+    "dischargeMm": 200,
+    "suctionMm": 200,
+    "clearance": "Standard",
+    "pumpTypes": [
+      "ZAO",
+      "ZEO"
+    ],
+    "impellers": [],
+    "sharedNpshr": [],
+    "verification": null,
+    "notes": [
+      "Indexed from chart and contents page. Hydraulic traces not verified for selection."
+    ],
+    "counterpartCurveNumber": "ZO_1701.42.04-1"
+  },
+  {
+    "size": "200-315",
+    "frequency": 50,
+    "rpm": 2950,
+    "poles": 2,
+    "curveNumber": "ZO_1701.43.01-1",
+    "originalNumber": "1701.43.01/1",
+    "sourceFile": "PerformanceCurve_ZO_50HZ_20070328.pdf",
+    "sourceSha256": "6074224febdde2cc4915d255bf4481f76b245c95c432295f98e675907acdac00",
+    "page": 57,
+    "specificSpeed": 38.4,
+    "maxSolidMm": 21.0,
+    "dischargeMm": 200,
+    "suctionMm": 200,
+    "clearance": "Standard",
+    "pumpTypes": [
+      "ZAO",
+      "ZEO"
+    ],
+    "impellers": [],
+    "sharedNpshr": [],
+    "verification": null,
+    "notes": [
+      "Indexed from chart and contents page. Hydraulic traces not verified for selection."
+    ],
+    "counterpartCurveNumber": null
+  },
+  {
+    "size": "200-315",
+    "frequency": 50,
+    "rpm": 1475,
+    "poles": 4,
+    "curveNumber": "ZO_1701.43.02-1",
+    "originalNumber": "1701.43.02/1",
+    "sourceFile": "PerformanceCurve_ZO_50HZ_20070328.pdf",
+    "sourceSha256": "6074224febdde2cc4915d255bf4481f76b245c95c432295f98e675907acdac00",
+    "page": 58,
+    "specificSpeed": null,
+    "maxSolidMm": 21.0,
+    "dischargeMm": 200,
+    "suctionMm": 200,
+    "clearance": "Standard",
+    "pumpTypes": [
+      "ZAO",
+      "ZEO"
+    ],
+    "impellers": [],
+    "sharedNpshr": [],
+    "verification": null,
+    "notes": [
+      "Indexed from chart and contents page. Hydraulic traces not verified for selection."
+    ],
+    "counterpartCurveNumber": "ZO_1701.43.04-1"
+  },
+  {
+    "size": "200-400",
+    "frequency": 50,
+    "rpm": 1475,
+    "poles": 4,
+    "curveNumber": "ZO_1701.44.02-1",
+    "originalNumber": "1701.44.02/1",
+    "sourceFile": "PerformanceCurve_ZO_50HZ_20070328.pdf",
+    "sourceSha256": "6074224febdde2cc4915d255bf4481f76b245c95c432295f98e675907acdac00",
+    "page": 59,
+    "specificSpeed": null,
+    "maxSolidMm": 26.0,
+    "dischargeMm": 200,
+    "suctionMm": 200,
+    "clearance": "Standard",
+    "pumpTypes": [
+      "ZAO",
+      "ZEO"
+    ],
+    "impellers": [],
+    "sharedNpshr": [],
+    "verification": null,
+    "notes": [
+      "Indexed from chart and contents page. Hydraulic traces not verified for selection."
+    ],
+    "counterpartCurveNumber": "ZO_1701.44.04-1"
+  },
+  {
+    "size": "200-500",
+    "frequency": 50,
+    "rpm": 1475,
+    "poles": 4,
+    "curveNumber": "ZO_1701.45.02-1",
+    "originalNumber": "1701.45.02/1",
+    "sourceFile": "PerformanceCurve_ZO_50HZ_20070328.pdf",
+    "sourceSha256": "6074224febdde2cc4915d255bf4481f76b245c95c432295f98e675907acdac00",
+    "page": 60,
+    "specificSpeed": 21.0,
+    "maxSolidMm": 30.0,
+    "dischargeMm": 200,
+    "suctionMm": 200,
+    "clearance": "Standard",
+    "pumpTypes": [
+      "ZAO",
+      "ZEO"
+    ],
+    "impellers": [],
+    "sharedNpshr": [],
+    "verification": null,
+    "notes": [
+      "Indexed from chart and contents page. Hydraulic traces not verified for selection."
+    ],
+    "counterpartCurveNumber": null
+  },
+  {
+    "size": "250-315",
+    "frequency": 50,
+    "rpm": 1475,
+    "poles": 4,
+    "curveNumber": "ZO_1701.48.02-1",
+    "originalNumber": "1701.48.02/1",
+    "sourceFile": "PerformanceCurve_ZO_50HZ_20070328.pdf",
+    "sourceSha256": "6074224febdde2cc4915d255bf4481f76b245c95c432295f98e675907acdac00",
+    "page": 61,
+    "specificSpeed": null,
+    "maxSolidMm": 28.0,
+    "dischargeMm": 250,
+    "suctionMm": 250,
+    "clearance": "Standard",
+    "pumpTypes": [
+      "ZAO",
+      "ZEO"
+    ],
+    "impellers": [],
+    "sharedNpshr": [],
+    "verification": null,
+    "notes": [
+      "Indexed from chart and contents page. Hydraulic traces not verified for selection."
+    ],
+    "counterpartCurveNumber": "ZO_1701.48.04-1"
+  },
+  {
+    "size": "250-400",
+    "frequency": 50,
+    "rpm": 1475,
+    "poles": 4,
+    "curveNumber": "ZO_1701.49.02-2",
+    "originalNumber": "1701.49.02/2",
+    "sourceFile": "PerformanceCurve_ZO_50HZ_20070328.pdf",
+    "sourceSha256": "6074224febdde2cc4915d255bf4481f76b245c95c432295f98e675907acdac00",
+    "page": 62,
+    "specificSpeed": 35.8,
+    "maxSolidMm": 27.0,
+    "dischargeMm": 250,
+    "suctionMm": 250,
+    "clearance": "Standard",
+    "pumpTypes": [
+      "ZAO",
+      "ZEO"
+    ],
+    "impellers": [],
+    "sharedNpshr": [],
+    "verification": null,
+    "notes": [
+      "Indexed from chart and contents page. Hydraulic traces not verified for selection."
+    ],
+    "counterpartCurveNumber": "ZO_1701.49.04-2"
+  },
+  {
+    "size": "250-500",
+    "frequency": 50,
+    "rpm": 1475,
+    "poles": 4,
+    "curveNumber": "ZO_1701.51.02-1",
+    "originalNumber": "1701.51.02/1",
+    "sourceFile": "PerformanceCurve_ZO_50HZ_20070328.pdf",
+    "sourceSha256": "6074224febdde2cc4915d255bf4481f76b245c95c432295f98e675907acdac00",
+    "page": 63,
+    "specificSpeed": null,
+    "maxSolidMm": 25.0,
+    "dischargeMm": 250,
+    "suctionMm": 250,
+    "clearance": "Standard",
+    "pumpTypes": [
+      "ZAO",
+      "ZEO"
+    ],
+    "impellers": [],
+    "sharedNpshr": [],
+    "verification": null,
+    "notes": [
+      "Indexed from chart and contents page. Hydraulic traces not verified for selection."
+    ],
+    "counterpartCurveNumber": null
+  },
+  {
+    "size": "300-400",
+    "frequency": 50,
+    "rpm": 1475,
+    "poles": 4,
+    "curveNumber": "ZO_1701.54.02-1",
+    "originalNumber": "1701.54.02/1",
+    "sourceFile": "PerformanceCurve_ZO_50HZ_20070328.pdf",
+    "sourceSha256": "6074224febdde2cc4915d255bf4481f76b245c95c432295f98e675907acdac00",
+    "page": 64,
+    "specificSpeed": 46.6,
+    "maxSolidMm": 36.0,
+    "dischargeMm": 300,
+    "suctionMm": 300,
+    "clearance": "Standard",
+    "pumpTypes": [
+      "ZAO",
+      "ZEO"
+    ],
+    "impellers": [],
+    "sharedNpshr": [],
+    "verification": null,
+    "notes": [
+      "Indexed from chart and contents page. Hydraulic traces not verified for selection."
+    ],
+    "counterpartCurveNumber": "ZO_1701.54.04-1"
+  },
+  {
+    "size": "300-500",
+    "frequency": 50,
+    "rpm": 1475,
+    "poles": 4,
+    "curveNumber": "ZO_1701.55.02-1",
+    "originalNumber": "1701.55.02/1",
+    "sourceFile": "PerformanceCurve_ZO_50HZ_20070328.pdf",
+    "sourceSha256": "6074224febdde2cc4915d255bf4481f76b245c95c432295f98e675907acdac00",
+    "page": 65,
+    "specificSpeed": null,
+    "maxSolidMm": 40.0,
+    "dischargeMm": 300,
+    "suctionMm": 300,
+    "clearance": "Standard",
+    "pumpTypes": [
+      "ZAO",
+      "ZEO"
+    ],
+    "impellers": [],
+    "sharedNpshr": [],
+    "verification": null,
+    "notes": [
+      "Indexed from chart and contents page. Hydraulic traces not verified for selection."
+    ],
+    "counterpartCurveNumber": null
+  },
+  {
+    "size": "300-560",
+    "frequency": 50,
+    "rpm": 1475,
+    "poles": 4,
+    "curveNumber": "ZO_1701.56.02-1",
+    "originalNumber": "1701.56.02/1",
+    "sourceFile": "PerformanceCurve_ZO_50HZ_20070328.pdf",
+    "sourceSha256": "6074224febdde2cc4915d255bf4481f76b245c95c432295f98e675907acdac00",
+    "page": 66,
+    "specificSpeed": 54.3,
+    "maxSolidMm": 51.0,
+    "dischargeMm": 300,
+    "suctionMm": 300,
+    "clearance": "Standard",
+    "pumpTypes": [
+      "ZAO",
+      "ZEO"
+    ],
+    "impellers": [],
+    "sharedNpshr": [],
+    "verification": null,
+    "notes": [
+      "Indexed from chart and contents page. Hydraulic traces not verified for selection."
+    ],
+    "counterpartCurveNumber": null
+  },
+  {
+    "size": "400-500",
+    "frequency": 50,
+    "rpm": 1475,
+    "poles": 4,
+    "curveNumber": "ZO_1701.58.02-1",
+    "originalNumber": "1701.58.02/1",
+    "sourceFile": "PerformanceCurve_ZO_50HZ_20070328.pdf",
+    "sourceSha256": "6074224febdde2cc4915d255bf4481f76b245c95c432295f98e675907acdac00",
+    "page": 67,
+    "specificSpeed": null,
+    "maxSolidMm": 43.0,
+    "dischargeMm": 400,
+    "suctionMm": 400,
+    "clearance": "Standard",
+    "pumpTypes": [
+      "ZAO",
+      "ZEO"
+    ],
+    "impellers": [],
+    "sharedNpshr": [],
+    "verification": null,
+    "notes": [
+      "Indexed from chart and contents page. Hydraulic traces not verified for selection."
+    ],
+    "counterpartCurveNumber": null
+  },
+  {
+    "size": "25-200",
+    "frequency": 60,
+    "rpm": 3550,
+    "poles": 2,
+    "curveNumber": "ZO_1701.11.03-1",
+    "originalNumber": "1701.11.03/1",
+    "sourceFile": "PerformanceCurve_ZO_60HZ_20070328.pdf",
+    "sourceSha256": "390ebe67a3356cd02a1da5131651598bc02b79ad33fea6096b91ac36b27c1a73",
+    "page": 4,
+    "specificSpeed": null,
+    "maxSolidMm": 9.0,
+    "dischargeMm": 25,
+    "suctionMm": 40,
+    "clearance": "Standard",
+    "pumpTypes": [
+      "ZAO",
+      "ZEO"
+    ],
+    "impellers": [
+      {
+        "diameterMm": 130.0,
+        "head": [
+          [
+            0,
+            31.168831
+          ],
+          [
+            2,
+            30.649351
+          ],
+          [
+            4,
+            29.61039
+          ],
+          [
+            6,
+            27.012987
+          ],
+          [
+            8,
+            23.896104
+          ]
+        ],
+        "power": [
+          [
+            0,
+            1.387097
+          ],
+          [
+            2,
+            1.387097
+          ],
+          [
+            4,
+            1.451613
+          ],
+          [
+            6,
+            1.387097
+          ],
+          [
+            8,
+            1.193548
+          ]
+        ],
+        "npshr": [
+          [
+            2.0,
+            1.076923
+          ],
+          [
+            3.5,
+            1.128205
+          ],
+          [
+            5.0,
+            1.179487
+          ],
+          [
+            6.5,
+            1.282051
+          ],
+          [
+            8.0,
+            1.435897
+          ],
+          [
+            9.5,
+            1.74359
+          ]
+        ]
+      },
+      {
+        "diameterMm": 160.0,
+        "head": [
+          [
+            0,
+            48.831169
+          ],
+          [
+            2,
+            47.532468
+          ],
+          [
+            4,
+            45.714286
+          ],
+          [
+            6,
+            43.376623
+          ],
+          [
+            8,
+            40.25974
+          ],
+          [
+            10,
+            36.623377
+          ],
+          [
+            12,
+            32.207792
+          ],
+          [
+            14,
+            26.753247
+          ],
+          [
+            16,
+            21.038961
+          ]
+        ],
+        "power": [
+          [
+            0,
+            2.032258
+          ],
+          [
+            2,
+            2.096774
+          ],
+          [
+            4,
+            2.290323
+          ],
+          [
+            6,
+            2.483871
+          ],
+          [
+            8,
+            2.645161
+          ],
+          [
+            10,
+            2.741935
+          ],
+          [
+            12,
+            2.774194
+          ],
+          [
+            14,
+            2.548387
+          ],
+          [
+            16,
+            2.258065
+          ]
+        ],
+        "npshr": []
+      },
+      {
+        "diameterMm": 180.0,
+        "head": [
+          [
+            0,
+            65.974026
+          ],
+          [
+            2,
+            63.896104
+          ],
+          [
+            4,
+            61.298701
+          ],
+          [
+            6,
+            58.441558
+          ],
+          [
+            8,
+            55.324675
+          ],
+          [
+            10,
+            51.688312
+          ],
+          [
+            12,
+            47.532468
+          ],
+          [
+            14,
+            43.116883
+          ],
+          [
+            16,
+            37.922078
+          ],
+          [
+            18,
+            33.506494
+          ]
+        ],
+        "power": [
+          [
+            0,
+            2.806452
+          ],
+          [
+            2,
+            2.967742
+          ],
+          [
+            4,
+            3.193548
+          ],
+          [
+            6,
+            3.548387
+          ],
+          [
+            8,
+            3.935484
+          ],
+          [
+            10,
+            4.225806
+          ],
+          [
+            12,
+            4.580645
+          ],
+          [
+            14,
+            4.741935
+          ],
+          [
+            16,
+            4.967742
+          ],
+          [
+            18,
+            5.129032
+          ]
+        ],
+        "npshr": []
+      },
+      {
+        "diameterMm": 209.0,
+        "head": [
+          [
+            0,
+            88.831169
+          ],
+          [
+            2,
+            86.233766
+          ],
+          [
+            4,
+            84.415584
+          ],
+          [
+            6,
+            81.558442
+          ],
+          [
+            8,
+            78.701299
+          ],
+          [
+            10,
+            74.805195
+          ],
+          [
+            12,
+            70.12987
+          ],
+          [
+            14,
+            64.675325
+          ],
+          [
+            16,
+            57.922078
+          ],
+          [
+            18,
+            51.688312
+          ]
+        ],
+        "power": [
+          [
+            0,
+            3.903226
+          ],
+          [
+            2,
+            4.16129
+          ],
+          [
+            4,
+            4.419355
+          ],
+          [
+            6,
+            4.774194
+          ],
+          [
+            8,
+            5.16129
+          ],
+          [
+            10,
+            5.548387
+          ],
+          [
+            12,
+            5.903226
+          ],
+          [
+            14,
+            6.290323
+          ],
+          [
+            16,
+            6.677419
+          ],
+          [
+            18,
+            7.0
+          ]
+        ],
+        "npshr": [
+          [
+            2,
+            0.717949
+          ],
+          [
+            4,
+            0.74359
+          ],
+          [
+            6,
+            0.794872
+          ],
+          [
+            8,
+            0.871795
+          ],
+          [
+            10,
+            0.948718
+          ],
+          [
+            12,
+            1.0
+          ],
+          [
+            14,
+            1.128205
+          ],
+          [
+            16,
+            1.435897
+          ],
+          [
+            18,
+            1.897436
+          ]
+        ]
+      }
+    ],
+    "sharedNpshr": [],
+    "verification": {
+      "headDeviationPercent": 1.47,
+      "powerDeviationPercent": 5.37,
+      "npshrDeviationPercent": 7.1,
+      "points": {
+        "head": 40,
+        "power": 40,
+        "npshr": 20
+      },
+      "pairedCurveNumber": "ZO_1701.11.01-1"
+    },
+    "notes": [
+      "Digitized manufacturer scan. Water duty at published RPM and Standard clearance only.",
+      "Efficiency derived from the source head and shaft power. NPSHr uses this sheet, not speed-scaled data from the paired sheet."
+    ],
+    "counterpartCurveNumber": "ZO_1701.11.01-1"
+  },
+  {
+    "size": "25-200",
+    "frequency": 60,
+    "rpm": 1775,
+    "poles": 4,
+    "curveNumber": "ZO_1701.11.04-1",
+    "originalNumber": "1701.11.04/1",
+    "sourceFile": "PerformanceCurve_ZO_60HZ_20070328.pdf",
+    "sourceSha256": "390ebe67a3356cd02a1da5131651598bc02b79ad33fea6096b91ac36b27c1a73",
+    "page": 5,
+    "specificSpeed": 9.0,
+    "maxSolidMm": 9.0,
+    "dischargeMm": 25,
+    "suctionMm": 40,
+    "clearance": "Standard",
+    "pumpTypes": [
+      "ZAO",
+      "ZEO"
+    ],
+    "impellers": [
+      {
+        "diameterMm": 130.0,
+        "head": [
+          [
+            0,
+            7.877604
+          ],
+          [
+            1,
+            7.552083
+          ],
+          [
+            2,
+            7.096354
+          ],
+          [
+            3,
+            6.445313
+          ],
+          [
+            4,
+            5.664063
+          ],
+          [
+            5,
+            4.361979
+          ],
+          [
+            6,
+            2.669271
+          ]
+        ],
+        "power": [
+          [
+            0,
+            0.103896
+          ],
+          [
+            1,
+            0.12987
+          ],
+          [
+            2,
+            0.151515
+          ],
+          [
+            3,
+            0.168831
+          ],
+          [
+            4,
+            0.177489
+          ],
+          [
+            5,
+            0.160173
+          ],
+          [
+            6,
+            0.121212
+          ]
+        ],
+        "npshr": []
+      },
+      {
+        "diameterMm": 160.0,
+        "head": [
+          [
+            0,
+            12.434896
+          ],
+          [
+            1,
+            12.109375
+          ],
+          [
+            2,
+            11.523438
+          ],
+          [
+            3,
+            10.9375
+          ],
+          [
+            4,
+            10.221354
+          ],
+          [
+            5,
+            9.440104
+          ],
+          [
+            6,
+            8.528646
+          ],
+          [
+            7,
+            7.291667
+          ]
+        ],
+        "power": [
+          [
+            0,
+            0.190476
+          ],
+          [
+            1,
+            0.225108
+          ],
+          [
+            2,
+            0.25974
+          ],
+          [
+            3,
+            0.30303
+          ],
+          [
+            4,
+            0.341991
+          ],
+          [
+            5,
+            0.372294
+          ],
+          [
+            6,
+            0.393939
+          ],
+          [
+            7,
+            0.406926
+          ]
+        ],
+        "npshr": []
+      },
+      {
+        "diameterMm": 180.0,
+        "head": [
+          [
+            0,
+            16.601563
+          ],
+          [
+            1,
+            16.145833
+          ],
+          [
+            2,
+            15.494792
+          ],
+          [
+            3,
+            14.778646
+          ],
+          [
+            4,
+            13.997396
+          ],
+          [
+            5,
+            13.151042
+          ],
+          [
+            6,
+            12.109375
+          ],
+          [
+            7,
+            10.872396
+          ],
+          [
+            8,
+            9.375
+          ]
+        ],
+        "power": [
+          [
+            0,
+            0.25974
+          ],
+          [
+            1,
+            0.311688
+          ],
+          [
+            2,
+            0.354978
+          ],
+          [
+            3,
+            0.411255
+          ],
+          [
+            4,
+            0.471861
+          ],
+          [
+            5,
+            0.519481
+          ],
+          [
+            6,
+            0.571429
+          ],
+          [
+            7,
+            0.61039
+          ],
+          [
+            8,
+            0.640693
+          ]
+        ],
+        "npshr": []
+      },
+      {
+        "diameterMm": 209.0,
+        "head": [
+          [
+            0,
+            22.460938
+          ],
+          [
+            1,
+            21.875
+          ],
+          [
+            2,
+            21.09375
+          ],
+          [
+            3,
+            20.247396
+          ],
+          [
+            4,
+            19.335938
+          ],
+          [
+            5,
+            18.359375
+          ],
+          [
+            6,
+            17.057292
+          ],
+          [
+            7,
+            15.625
+          ],
+          [
+            8,
+            14.127604
+          ],
+          [
+            9,
+            12.369792
+          ]
+        ],
+        "power": [
+          [
+            0,
+            0.359307
+          ],
+          [
+            1,
+            0.415584
+          ],
+          [
+            2,
+            0.47619
+          ],
+          [
+            3,
+            0.549784
+          ],
+          [
+            4,
+            0.632035
+          ],
+          [
+            5,
+            0.714286
+          ],
+          [
+            6,
+            0.779221
+          ],
+          [
+            7,
+            0.844156
+          ],
+          [
+            8,
+            0.887446
+          ],
+          [
+            9,
+            0.91342
+          ]
+        ],
+        "npshr": []
+      }
+    ],
+    "sharedNpshr": [
+      [
+        1,
+        0.479137
+      ],
+      [
+        2,
+        0.479137
+      ],
+      [
+        3,
+        0.479137
+      ],
+      [
+        4,
+        0.492086
+      ],
+      [
+        5,
+        0.492086
+      ],
+      [
+        6,
+        0.505036
+      ],
+      [
+        7,
+        0.517986
+      ],
+      [
+        8,
+        0.556835
+      ],
+      [
+        9,
+        0.595683
+      ]
+    ],
+    "verification": {
+      "headDeviationPercent": 2.3,
+      "powerDeviationPercent": 4.59,
+      "npshrDeviationPercent": 35.5,
+      "points": {
+        "head": 40,
+        "power": 40,
+        "npshr": 40
+      },
+      "pairedCurveNumber": "ZO_1701.11.02-1"
+    },
+    "notes": [
+      "Digitized manufacturer scan. Water duty at published RPM and Standard clearance only.",
+      "Efficiency derived from the source head and shaft power. NPSHr uses this sheet, not speed-scaled data from the paired sheet.",
+      "The paired sheet's NPSHr differs after speed normalization. Confirm suction performance before final sizing."
+    ],
+    "counterpartCurveNumber": "ZO_1701.11.02-1"
+  },
+  {
+    "size": "40-160",
+    "frequency": 60,
+    "rpm": 3550,
+    "poles": 2,
+    "curveNumber": "ZO_1701.12.03-02",
+    "originalNumber": "1701.12.03/02",
+    "sourceFile": "PerformanceCurve_ZO_60HZ_20070328.pdf",
+    "sourceSha256": "390ebe67a3356cd02a1da5131651598bc02b79ad33fea6096b91ac36b27c1a73",
+    "page": 6,
+    "specificSpeed": 18.4,
+    "maxSolidMm": null,
+    "dischargeMm": 40,
+    "suctionMm": 80,
+    "clearance": "Standard",
+    "pumpTypes": [
+      "ZAO",
+      "ZEO"
+    ],
+    "impellers": [],
+    "sharedNpshr": [],
+    "verification": null,
+    "notes": [
+      "Indexed from chart and contents page. Hydraulic traces not verified for selection."
+    ],
+    "counterpartCurveNumber": "ZO_1701.12.01-02"
+  },
+  {
+    "size": "40-160",
+    "frequency": 60,
+    "rpm": 1775,
+    "poles": 4,
+    "curveNumber": "ZO_1701.12.04-02",
+    "originalNumber": "1701.12.04/02",
+    "sourceFile": "PerformanceCurve_ZO_60HZ_20070328.pdf",
+    "sourceSha256": "390ebe67a3356cd02a1da5131651598bc02b79ad33fea6096b91ac36b27c1a73",
+    "page": 7,
+    "specificSpeed": 18.4,
+    "maxSolidMm": null,
+    "dischargeMm": 40,
+    "suctionMm": 80,
+    "clearance": "Standard",
+    "pumpTypes": [
+      "ZAO",
+      "ZEO"
+    ],
+    "impellers": [],
+    "sharedNpshr": [],
+    "verification": null,
+    "notes": [
+      "Indexed from chart and contents page. Hydraulic traces not verified for selection."
+    ],
+    "counterpartCurveNumber": "ZO_1701.12.02-02"
+  },
+  {
+    "size": "40-200",
+    "frequency": 60,
+    "rpm": 3550,
+    "poles": 2,
+    "curveNumber": "ZO_1701.13.03-1",
+    "originalNumber": "1701.13.03/1",
+    "sourceFile": "PerformanceCurve_ZO_60HZ_20070328.pdf",
+    "sourceSha256": "390ebe67a3356cd02a1da5131651598bc02b79ad33fea6096b91ac36b27c1a73",
+    "page": 8,
+    "specificSpeed": null,
+    "maxSolidMm": null,
+    "dischargeMm": 40,
+    "suctionMm": 80,
+    "clearance": "Standard",
+    "pumpTypes": [
+      "ZAO",
+      "ZEO"
+    ],
+    "impellers": [
+      {
+        "diameterMm": 160.0,
+        "head": [
+          [
+            0,
+            54.438503
+          ],
+          [
+            5,
+            52.727273
+          ],
+          [
+            10,
+            49.946524
+          ],
+          [
+            15,
+            46.096257
+          ],
+          [
+            20,
+            42.032086
+          ],
+          [
+            25,
+            36.684492
+          ],
+          [
+            30,
+            29.625668
+          ]
+        ],
+        "power": [
+          [
+            0,
+            2.435897
+          ],
+          [
+            5,
+            2.884615
+          ],
+          [
+            10,
+            3.333333
+          ],
+          [
+            15,
+            3.846154
+          ],
+          [
+            20,
+            4.294872
+          ],
+          [
+            25,
+            4.74359
+          ],
+          [
+            30,
+            4.935897
+          ]
+        ],
+        "npshr": [
+          [
+            6,
+            1.317857
+          ],
+          [
+            9,
+            1.35
+          ],
+          [
+            12,
+            1.382143
+          ],
+          [
+            15,
+            1.414286
+          ],
+          [
+            18,
+            1.478571
+          ],
+          [
+            21,
+            1.864286
+          ],
+          [
+            24,
+            2.732143
+          ]
+        ]
+      },
+      {
+        "diameterMm": 180.0,
+        "head": [
+          [
+            0,
+            69.625668
+          ],
+          [
+            5,
+            67.700535
+          ],
+          [
+            10,
+            64.491979
+          ],
+          [
+            15,
+            60.855615
+          ],
+          [
+            20,
+            56.363636
+          ],
+          [
+            25,
+            51.44385
+          ],
+          [
+            30,
+            45.454545
+          ],
+          [
+            35,
+            40.320856
+          ]
+        ],
+        "power": [
+          [
+            0,
+            3.397436
+          ],
+          [
+            5,
+            4.038462
+          ],
+          [
+            10,
+            4.74359
+          ],
+          [
+            15,
+            5.25641
+          ],
+          [
+            20,
+            6.025641
+          ],
+          [
+            25,
+            6.538462
+          ],
+          [
+            30,
+            6.987179
+          ],
+          [
+            35,
+            7.307692
+          ]
+        ],
+        "npshr": []
+      },
+      {
+        "diameterMm": 198.0,
+        "head": [
+          [
+            0,
+            83.529412
+          ],
+          [
+            5,
+            81.818182
+          ],
+          [
+            10,
+            79.679144
+          ],
+          [
+            15,
+            76.256684
+          ],
+          [
+            20,
+            72.834225
+          ],
+          [
+            25,
+            68.128342
+          ],
+          [
+            30,
+            62.780749
+          ],
+          [
+            35,
+            57.433155
+          ]
+        ],
+        "power": [
+          [
+            0,
+            4.551282
+          ],
+          [
+            5,
+            5.320513
+          ],
+          [
+            10,
+            6.089744
+          ],
+          [
+            15,
+            6.858974
+          ],
+          [
+            20,
+            7.692308
+          ],
+          [
+            25,
+            8.589744
+          ],
+          [
+            30,
+            9.358974
+          ],
+          [
+            35,
+            10.192308
+          ]
+        ],
+        "npshr": []
+      },
+      {
+        "diameterMm": 209.0,
+        "head": [
+          [
+            0,
+            93.15508
+          ],
+          [
+            5,
+            91.657754
+          ],
+          [
+            10,
+            89.518717
+          ],
+          [
+            15,
+            86.951872
+          ],
+          [
+            20,
+            83.743316
+          ],
+          [
+            25,
+            80.106952
+          ],
+          [
+            30,
+            75.828877
+          ],
+          [
+            35,
+            70.481283
+          ],
+          [
+            40,
+            65.347594
+          ]
+        ],
+        "power": [
+          [
+            0,
+            5.897436
+          ],
+          [
+            5,
+            6.474359
+          ],
+          [
+            10,
+            7.435897
+          ],
+          [
+            15,
+            8.333333
+          ],
+          [
+            20,
+            9.423077
+          ],
+          [
+            25,
+            10.25641
+          ],
+          [
+            30,
+            11.346154
+          ],
+          [
+            35,
+            12.24359
+          ],
+          [
+            40,
+            13.269231
+          ]
+        ],
+        "npshr": [
+          [
+            6,
+            1.317857
+          ],
+          [
+            10,
+            1.382143
+          ],
+          [
+            14,
+            1.414286
+          ],
+          [
+            18,
+            1.542857
+          ],
+          [
+            22,
+            1.735714
+          ],
+          [
+            26,
+            2.089286
+          ],
+          [
+            30,
+            2.571429
+          ],
+          [
+            34,
+            3.246429
+          ],
+          [
+            38,
+            4.146429
+          ]
+        ]
+      }
+    ],
+    "sharedNpshr": [],
+    "verification": {
+      "headDeviationPercent": 0.86,
+      "powerDeviationPercent": 3.6,
+      "npshrDeviationPercent": 7.3,
+      "points": {
+        "head": 40,
+        "power": 40,
+        "npshr": 20
+      },
+      "pairedCurveNumber": "ZO_1701.13.01-1"
+    },
+    "notes": [
+      "Digitized manufacturer scan. Water duty at published RPM and Standard clearance only.",
+      "Efficiency derived from the source head and shaft power. NPSHr uses this sheet, not speed-scaled data from the paired sheet."
+    ],
+    "counterpartCurveNumber": "ZO_1701.13.01-1"
+  },
+  {
+    "size": "40-200",
+    "frequency": 60,
+    "rpm": 1775,
+    "poles": 4,
+    "curveNumber": "ZO_1701.13.04-1",
+    "originalNumber": "1701.13.04/1",
+    "sourceFile": "PerformanceCurve_ZO_60HZ_20070328.pdf",
+    "sourceSha256": "390ebe67a3356cd02a1da5131651598bc02b79ad33fea6096b91ac36b27c1a73",
+    "page": 9,
+    "specificSpeed": 14.3,
+    "maxSolidMm": null,
+    "dischargeMm": 40,
+    "suctionMm": 80,
+    "clearance": "Standard",
+    "pumpTypes": [
+      "ZAO",
+      "ZEO"
+    ],
+    "impellers": [],
+    "sharedNpshr": [],
+    "verification": null,
+    "notes": [
+      "Indexed from chart and contents page. Hydraulic traces not verified for selection."
+    ],
+    "counterpartCurveNumber": "ZO_1701.13.02-1"
+  },
+  {
+    "size": "40-250",
+    "frequency": 60,
+    "rpm": 3550,
+    "poles": 2,
+    "curveNumber": "ZO_1701.14.03-1",
+    "originalNumber": "1701.14.03/1",
+    "sourceFile": "PerformanceCurve_ZO_60HZ_20070328.pdf",
+    "sourceSha256": "390ebe67a3356cd02a1da5131651598bc02b79ad33fea6096b91ac36b27c1a73",
+    "page": 10,
+    "specificSpeed": 11.9,
+    "maxSolidMm": 10.0,
+    "dischargeMm": 40,
+    "suctionMm": 80,
+    "clearance": "Standard",
+    "pumpTypes": [
+      "ZAO",
+      "ZEO"
+    ],
+    "impellers": [],
+    "sharedNpshr": [],
+    "verification": null,
+    "notes": [
+      "Indexed from chart and contents page. Hydraulic traces not verified for selection."
+    ],
+    "counterpartCurveNumber": "ZO_1701.14.01-1"
+  },
+  {
+    "size": "40-250",
+    "frequency": 60,
+    "rpm": 1775,
+    "poles": 4,
+    "curveNumber": "ZO_1701.14.04-1",
+    "originalNumber": "1701.14.04/1",
+    "sourceFile": "PerformanceCurve_ZO_60HZ_20070328.pdf",
+    "sourceSha256": "390ebe67a3356cd02a1da5131651598bc02b79ad33fea6096b91ac36b27c1a73",
+    "page": 11,
+    "specificSpeed": 11.9,
+    "maxSolidMm": 10.0,
+    "dischargeMm": 40,
+    "suctionMm": 80,
+    "clearance": "Standard",
+    "pumpTypes": [
+      "ZAO",
+      "ZEO"
+    ],
+    "impellers": [],
+    "sharedNpshr": [],
+    "verification": null,
+    "notes": [
+      "Indexed from chart and contents page. Hydraulic traces not verified for selection."
+    ],
+    "counterpartCurveNumber": "ZO_1701.14.02-1"
+  },
+  {
+    "size": "40-315",
+    "frequency": 60,
+    "rpm": 1775,
+    "poles": 4,
+    "curveNumber": "ZO_1701.15.04-1",
+    "originalNumber": "1701.15.04/1",
+    "sourceFile": "PerformanceCurve_ZO_60HZ_20070328.pdf",
+    "sourceSha256": "390ebe67a3356cd02a1da5131651598bc02b79ad33fea6096b91ac36b27c1a73",
+    "page": 12,
+    "specificSpeed": null,
+    "maxSolidMm": null,
+    "dischargeMm": 40,
+    "suctionMm": 80,
+    "clearance": "Standard",
+    "pumpTypes": [
+      "ZAO",
+      "ZEO"
+    ],
+    "impellers": [],
+    "sharedNpshr": [],
+    "verification": null,
+    "notes": [
+      "Indexed from chart and contents page. Hydraulic traces not verified for selection."
+    ],
+    "counterpartCurveNumber": "ZO_1701.15.02-1"
+  },
+  {
+    "size": "50-160",
+    "frequency": 60,
+    "rpm": 3550,
+    "poles": 2,
+    "curveNumber": "ZO_1701.16.03-1",
+    "originalNumber": "1701.16.03/1",
+    "sourceFile": "PerformanceCurve_ZO_60HZ_20070328.pdf",
+    "sourceSha256": "390ebe67a3356cd02a1da5131651598bc02b79ad33fea6096b91ac36b27c1a73",
+    "page": 13,
+    "specificSpeed": 24.0,
+    "maxSolidMm": 11.0,
+    "dischargeMm": 50,
+    "suctionMm": 80,
+    "clearance": "Standard",
+    "pumpTypes": [
+      "ZAO",
+      "ZEO"
+    ],
+    "impellers": [],
+    "sharedNpshr": [],
+    "verification": null,
+    "notes": [
+      "Indexed from chart and contents page. Hydraulic traces not verified for selection."
+    ],
+    "counterpartCurveNumber": "ZO_1701.16.01-1"
+  },
+  {
+    "size": "50-160",
+    "frequency": 60,
+    "rpm": 1775,
+    "poles": 4,
+    "curveNumber": "ZO_1701.16.04-1",
+    "originalNumber": "1701.16.04/1",
+    "sourceFile": "PerformanceCurve_ZO_60HZ_20070328.pdf",
+    "sourceSha256": "390ebe67a3356cd02a1da5131651598bc02b79ad33fea6096b91ac36b27c1a73",
+    "page": 14,
+    "specificSpeed": 24.0,
+    "maxSolidMm": 11.0,
+    "dischargeMm": 50,
+    "suctionMm": 80,
+    "clearance": "Standard",
+    "pumpTypes": [
+      "ZAO",
+      "ZEO"
+    ],
+    "impellers": [],
+    "sharedNpshr": [],
+    "verification": null,
+    "notes": [
+      "Indexed from chart and contents page. Hydraulic traces not verified for selection."
+    ],
+    "counterpartCurveNumber": "ZO_1701.16.02-1"
+  },
+  {
+    "size": "50-200",
+    "frequency": 60,
+    "rpm": 3550,
+    "poles": 2,
+    "curveNumber": "ZO_1701.17.03-1",
+    "originalNumber": "1701.17.03/1",
+    "sourceFile": "PerformanceCurve_ZO_60HZ_20070328.pdf",
+    "sourceSha256": "390ebe67a3356cd02a1da5131651598bc02b79ad33fea6096b91ac36b27c1a73",
+    "page": 15,
+    "specificSpeed": null,
+    "maxSolidMm": 13.0,
+    "dischargeMm": 50,
+    "suctionMm": 80,
+    "clearance": "Standard",
+    "pumpTypes": [
+      "ZAO",
+      "ZEO"
+    ],
+    "impellers": [],
+    "sharedNpshr": [],
+    "verification": null,
+    "notes": [
+      "Indexed from chart and contents page. Hydraulic traces not verified for selection."
+    ],
+    "counterpartCurveNumber": "ZO_1701.17.01-1"
+  },
+  {
+    "size": "50-200",
+    "frequency": 60,
+    "rpm": 1775,
+    "poles": 4,
+    "curveNumber": "ZO_1701.17.04-1",
+    "originalNumber": "1701.17.04/1",
+    "sourceFile": "PerformanceCurve_ZO_60HZ_20070328.pdf",
+    "sourceSha256": "390ebe67a3356cd02a1da5131651598bc02b79ad33fea6096b91ac36b27c1a73",
+    "page": 16,
+    "specificSpeed": 19.9,
+    "maxSolidMm": 13.0,
+    "dischargeMm": 50,
+    "suctionMm": 80,
+    "clearance": "Standard",
+    "pumpTypes": [
+      "ZAO",
+      "ZEO"
+    ],
+    "impellers": [],
+    "sharedNpshr": [],
+    "verification": null,
+    "notes": [
+      "Indexed from chart and contents page. Hydraulic traces not verified for selection."
+    ],
+    "counterpartCurveNumber": "ZO_1701.17.02-1"
+  },
+  {
+    "size": "50-250",
+    "frequency": 60,
+    "rpm": 3550,
+    "poles": 2,
+    "curveNumber": "ZO_1701.18.03-1",
+    "originalNumber": "1701.18.03/1",
+    "sourceFile": "PerformanceCurve_ZO_60HZ_20070328.pdf",
+    "sourceSha256": "390ebe67a3356cd02a1da5131651598bc02b79ad33fea6096b91ac36b27c1a73",
+    "page": 17,
+    "specificSpeed": 15.7,
+    "maxSolidMm": 12.0,
+    "dischargeMm": 50,
+    "suctionMm": 80,
+    "clearance": "Standard",
+    "pumpTypes": [
+      "ZAO",
+      "ZEO"
+    ],
+    "impellers": [],
+    "sharedNpshr": [],
+    "verification": null,
+    "notes": [
+      "Indexed from chart and contents page. Hydraulic traces not verified for selection."
+    ],
+    "counterpartCurveNumber": "ZO_1701.18.01-1"
+  },
+  {
+    "size": "50-250",
+    "frequency": 60,
+    "rpm": 1775,
+    "poles": 4,
+    "curveNumber": "ZO_1701.18.04-1",
+    "originalNumber": "1701.18.04/1",
+    "sourceFile": "PerformanceCurve_ZO_60HZ_20070328.pdf",
+    "sourceSha256": "390ebe67a3356cd02a1da5131651598bc02b79ad33fea6096b91ac36b27c1a73",
+    "page": 18,
+    "specificSpeed": 15.7,
+    "maxSolidMm": 12.0,
+    "dischargeMm": 50,
+    "suctionMm": 80,
+    "clearance": "Standard",
+    "pumpTypes": [
+      "ZAO",
+      "ZEO"
+    ],
+    "impellers": [],
+    "sharedNpshr": [],
+    "verification": null,
+    "notes": [
+      "Indexed from chart and contents page. Hydraulic traces not verified for selection."
+    ],
+    "counterpartCurveNumber": "ZO_1701.18.02-1"
+  },
+  {
+    "size": "50-315",
+    "frequency": 60,
+    "rpm": 1775,
+    "poles": 4,
+    "curveNumber": "ZO_1701.19.04-1",
+    "originalNumber": "1701.19.04/1",
+    "sourceFile": "PerformanceCurve_ZO_60HZ_20070328.pdf",
+    "sourceSha256": "390ebe67a3356cd02a1da5131651598bc02b79ad33fea6096b91ac36b27c1a73",
+    "page": 19,
+    "specificSpeed": null,
+    "maxSolidMm": 10.0,
+    "dischargeMm": 50,
+    "suctionMm": 100,
+    "clearance": "Standard",
+    "pumpTypes": [
+      "ZAO",
+      "ZEO"
+    ],
+    "impellers": [],
+    "sharedNpshr": [],
+    "verification": null,
+    "notes": [
+      "Indexed from chart and contents page. Hydraulic traces not verified for selection."
+    ],
+    "counterpartCurveNumber": "ZO_1701.19.02-2"
+  },
+  {
+    "size": "50-400",
+    "frequency": 60,
+    "rpm": 1775,
+    "poles": 4,
+    "curveNumber": "ZO_1701.21.04-1",
+    "originalNumber": "1701.21.04/1",
+    "sourceFile": "PerformanceCurve_ZO_60HZ_20070328.pdf",
+    "sourceSha256": "390ebe67a3356cd02a1da5131651598bc02b79ad33fea6096b91ac36b27c1a73",
+    "page": 20,
+    "specificSpeed": 11.2,
+    "maxSolidMm": 11.0,
+    "dischargeMm": 50,
+    "suctionMm": 100,
+    "clearance": "Standard",
+    "pumpTypes": [
+      "ZAO",
+      "ZEO"
+    ],
+    "impellers": [],
+    "sharedNpshr": [],
+    "verification": null,
+    "notes": [
+      "Indexed from chart and contents page. Hydraulic traces not verified for selection."
+    ],
+    "counterpartCurveNumber": "ZO_1701.21.02-1"
+  },
+  {
+    "size": "80-160",
+    "frequency": 60,
+    "rpm": 3550,
+    "poles": 2,
+    "curveNumber": "ZO_1701.22.03-1",
+    "originalNumber": "1701.22.03/1",
+    "sourceFile": "PerformanceCurve_ZO_60HZ_20070328.pdf",
+    "sourceSha256": "390ebe67a3356cd02a1da5131651598bc02b79ad33fea6096b91ac36b27c1a73",
+    "page": 21,
+    "specificSpeed": null,
+    "maxSolidMm": 14.0,
+    "dischargeMm": 80,
+    "suctionMm": 100,
+    "clearance": "Standard",
+    "pumpTypes": [
+      "ZAO",
+      "ZEO"
+    ],
+    "impellers": [],
+    "sharedNpshr": [],
+    "verification": null,
+    "notes": [
+      "Indexed from chart and contents page. Hydraulic traces not verified for selection."
+    ],
+    "counterpartCurveNumber": "ZO_1701.22.01-1"
+  },
+  {
+    "size": "80-160",
+    "frequency": 60,
+    "rpm": 1775,
+    "poles": 4,
+    "curveNumber": "ZO_1701.22.04-1",
+    "originalNumber": "1701.22.04/1",
+    "sourceFile": "PerformanceCurve_ZO_60HZ_20070328.pdf",
+    "sourceSha256": "390ebe67a3356cd02a1da5131651598bc02b79ad33fea6096b91ac36b27c1a73",
+    "page": 22,
+    "specificSpeed": 36.5,
+    "maxSolidMm": 14.0,
+    "dischargeMm": 80,
+    "suctionMm": 100,
+    "clearance": "Standard",
+    "pumpTypes": [
+      "ZAO",
+      "ZEO"
+    ],
+    "impellers": [],
+    "sharedNpshr": [],
+    "verification": null,
+    "notes": [
+      "Indexed from chart and contents page. Hydraulic traces not verified for selection."
+    ],
+    "counterpartCurveNumber": "ZO_1701.22.02-1"
+  },
+  {
+    "size": "80-200",
+    "frequency": 60,
+    "rpm": 3550,
+    "poles": 2,
+    "curveNumber": "ZO_1701.23.03-1",
+    "originalNumber": "1701.23.03/1",
+    "sourceFile": "PerformanceCurve_ZO_60HZ_20070328.pdf",
+    "sourceSha256": "390ebe67a3356cd02a1da5131651598bc02b79ad33fea6096b91ac36b27c1a73",
+    "page": 23,
+    "specificSpeed": 28.1,
+    "maxSolidMm": 16.0,
+    "dischargeMm": 80,
+    "suctionMm": 100,
+    "clearance": "Standard",
+    "pumpTypes": [
+      "ZAO",
+      "ZEO"
+    ],
+    "impellers": [],
+    "sharedNpshr": [],
+    "verification": null,
+    "notes": [
+      "Indexed from chart and contents page. Hydraulic traces not verified for selection."
+    ],
+    "counterpartCurveNumber": "ZO_1701.23.01-1"
+  },
+  {
+    "size": "80-200",
+    "frequency": 60,
+    "rpm": 1775,
+    "poles": 4,
+    "curveNumber": "ZO_1701.23.04-1",
+    "originalNumber": "1701.23.04/1",
+    "sourceFile": "PerformanceCurve_ZO_60HZ_20070328.pdf",
+    "sourceSha256": "390ebe67a3356cd02a1da5131651598bc02b79ad33fea6096b91ac36b27c1a73",
+    "page": 24,
+    "specificSpeed": 28.1,
+    "maxSolidMm": 16.0,
+    "dischargeMm": 80,
+    "suctionMm": 100,
+    "clearance": "Standard",
+    "pumpTypes": [
+      "ZAO",
+      "ZEO"
+    ],
+    "impellers": [],
+    "sharedNpshr": [],
+    "verification": null,
+    "notes": [
+      "Indexed from chart and contents page. Hydraulic traces not verified for selection."
+    ],
+    "counterpartCurveNumber": "ZO_1701.23.02-1"
+  },
+  {
+    "size": "80-250",
+    "frequency": 60,
+    "rpm": 3550,
+    "poles": 2,
+    "curveNumber": "ZO_1701.24.03-1",
+    "originalNumber": "1701.24.03/1",
+    "sourceFile": "PerformanceCurve_ZO_60HZ_20070328.pdf",
+    "sourceSha256": "390ebe67a3356cd02a1da5131651598bc02b79ad33fea6096b91ac36b27c1a73",
+    "page": 25,
+    "specificSpeed": null,
+    "maxSolidMm": 16.0,
+    "dischargeMm": 80,
+    "suctionMm": 100,
+    "clearance": "Standard",
+    "pumpTypes": [
+      "ZAO",
+      "ZEO"
+    ],
+    "impellers": [],
+    "sharedNpshr": [],
+    "verification": null,
+    "notes": [
+      "Indexed from chart and contents page. Hydraulic traces not verified for selection."
+    ],
+    "counterpartCurveNumber": "ZO_1701.24.01-1"
+  },
+  {
+    "size": "80-250",
+    "frequency": 60,
+    "rpm": 1775,
+    "poles": 4,
+    "curveNumber": "ZO_1701.24.04-1",
+    "originalNumber": "1701.24.04/1",
+    "sourceFile": "PerformanceCurve_ZO_60HZ_20070328.pdf",
+    "sourceSha256": "390ebe67a3356cd02a1da5131651598bc02b79ad33fea6096b91ac36b27c1a73",
+    "page": 26,
+    "specificSpeed": 21.0,
+    "maxSolidMm": 16.0,
+    "dischargeMm": 80,
+    "suctionMm": 100,
+    "clearance": "Standard",
+    "pumpTypes": [
+      "ZAO",
+      "ZEO"
+    ],
+    "impellers": [],
+    "sharedNpshr": [],
+    "verification": null,
+    "notes": [
+      "Indexed from chart and contents page. Hydraulic traces not verified for selection."
+    ],
+    "counterpartCurveNumber": "ZO_1701.24.02-1"
+  },
+  {
+    "size": "80-315",
+    "frequency": 60,
+    "rpm": 1775,
+    "poles": 4,
+    "curveNumber": "ZO_1701.25.04-1",
+    "originalNumber": "1701.25.04/1",
+    "sourceFile": "PerformanceCurve_ZO_60HZ_20070328.pdf",
+    "sourceSha256": "390ebe67a3356cd02a1da5131651598bc02b79ad33fea6096b91ac36b27c1a73",
+    "page": 27,
+    "specificSpeed": 15.6,
+    "maxSolidMm": 14.0,
+    "dischargeMm": 80,
+    "suctionMm": 100,
+    "clearance": "Standard",
+    "pumpTypes": [
+      "ZAO",
+      "ZEO"
+    ],
+    "impellers": [],
+    "sharedNpshr": [],
+    "verification": null,
+    "notes": [
+      "Indexed from chart and contents page. Hydraulic traces not verified for selection."
+    ],
+    "counterpartCurveNumber": "ZO_1701.25.02-1"
+  },
+  {
+    "size": "80-400",
+    "frequency": 60,
+    "rpm": 1775,
+    "poles": 4,
+    "curveNumber": "ZO_1701.26.04-02",
+    "originalNumber": "1701.26.04/02",
+    "sourceFile": "PerformanceCurve_ZO_60HZ_20070328.pdf",
+    "sourceSha256": "390ebe67a3356cd02a1da5131651598bc02b79ad33fea6096b91ac36b27c1a73",
+    "page": 28,
+    "specificSpeed": null,
+    "maxSolidMm": 14.0,
+    "dischargeMm": 80,
+    "suctionMm": 100,
+    "clearance": "Standard",
+    "pumpTypes": [
+      "ZAO",
+      "ZEO"
+    ],
+    "impellers": [],
+    "sharedNpshr": [],
+    "verification": null,
+    "notes": [
+      "Indexed from chart and contents page. Hydraulic traces not verified for selection."
+    ],
+    "counterpartCurveNumber": "ZO_1701.26.02-02"
+  },
+  {
+    "size": "100-160",
+    "frequency": 60,
+    "rpm": 3550,
+    "poles": 2,
+    "curveNumber": "ZO_1701.27.03-1",
+    "originalNumber": "1701.27.03/1",
+    "sourceFile": "PerformanceCurve_ZO_60HZ_20070328.pdf",
+    "sourceSha256": "390ebe67a3356cd02a1da5131651598bc02b79ad33fea6096b91ac36b27c1a73",
+    "page": 29,
+    "specificSpeed": 55.7,
+    "maxSolidMm": 12.0,
+    "dischargeMm": 100,
+    "suctionMm": 100,
+    "clearance": "Standard",
+    "pumpTypes": [
+      "ZAO",
+      "ZEO"
+    ],
+    "impellers": [],
+    "sharedNpshr": [],
+    "verification": null,
+    "notes": [
+      "Indexed from chart and contents page. Hydraulic traces not verified for selection."
+    ],
+    "counterpartCurveNumber": "ZO_1701.27.01-1"
+  },
+  {
+    "size": "100-160",
+    "frequency": 60,
+    "rpm": 1775,
+    "poles": 4,
+    "curveNumber": "ZO_1701.27.04-1",
+    "originalNumber": "1701.27.04/1",
+    "sourceFile": "PerformanceCurve_ZO_60HZ_20070328.pdf",
+    "sourceSha256": "390ebe67a3356cd02a1da5131651598bc02b79ad33fea6096b91ac36b27c1a73",
+    "page": 30,
+    "specificSpeed": 55.7,
+    "maxSolidMm": 12.0,
+    "dischargeMm": 100,
+    "suctionMm": 100,
+    "clearance": "Standard",
+    "pumpTypes": [
+      "ZAO",
+      "ZEO"
+    ],
+    "impellers": [],
+    "sharedNpshr": [],
+    "verification": null,
+    "notes": [
+      "Indexed from chart and contents page. Hydraulic traces not verified for selection."
+    ],
+    "counterpartCurveNumber": "ZO_1701.27.02-1"
+  },
+  {
+    "size": "100-200",
+    "frequency": 60,
+    "rpm": 3550,
+    "poles": 2,
+    "curveNumber": "ZO_1701.28.03-02",
+    "originalNumber": "1701.28.03/02",
+    "sourceFile": "PerformanceCurve_ZO_60HZ_20070328.pdf",
+    "sourceSha256": "390ebe67a3356cd02a1da5131651598bc02b79ad33fea6096b91ac36b27c1a73",
+    "page": 31,
+    "specificSpeed": null,
+    "maxSolidMm": null,
+    "dischargeMm": 100,
+    "suctionMm": 100,
+    "clearance": "Standard",
+    "pumpTypes": [
+      "ZAO",
+      "ZEO"
+    ],
+    "impellers": [],
+    "sharedNpshr": [],
+    "verification": null,
+    "notes": [
+      "Indexed from chart and contents page. Hydraulic traces not verified for selection."
+    ],
+    "counterpartCurveNumber": "ZO_1701.28.01-02"
+  },
+  {
+    "size": "100-200",
+    "frequency": 60,
+    "rpm": 1775,
+    "poles": 4,
+    "curveNumber": "ZO_1701.28.04-02",
+    "originalNumber": "1701.28.04/02",
+    "sourceFile": "PerformanceCurve_ZO_60HZ_20070328.pdf",
+    "sourceSha256": "390ebe67a3356cd02a1da5131651598bc02b79ad33fea6096b91ac36b27c1a73",
+    "page": 32,
+    "specificSpeed": null,
+    "maxSolidMm": null,
+    "dischargeMm": 100,
+    "suctionMm": 100,
+    "clearance": "Standard",
+    "pumpTypes": [
+      "ZAO",
+      "ZEO"
+    ],
+    "impellers": [],
+    "sharedNpshr": [],
+    "verification": null,
+    "notes": [
+      "Indexed from chart and contents page. Hydraulic traces not verified for selection."
+    ],
+    "counterpartCurveNumber": "ZO_1701.28.02-02"
+  },
+  {
+    "size": "100-250",
+    "frequency": 60,
+    "rpm": 3550,
+    "poles": 2,
+    "curveNumber": "ZO_1701.29.03-1",
+    "originalNumber": "1701.29.03/1",
+    "sourceFile": "PerformanceCurve_ZO_60HZ_20070328.pdf",
+    "sourceSha256": "390ebe67a3356cd02a1da5131651598bc02b79ad33fea6096b91ac36b27c1a73",
+    "page": 33,
+    "specificSpeed": 28.0,
+    "maxSolidMm": 17.5,
+    "dischargeMm": 100,
+    "suctionMm": 150,
+    "clearance": "Standard",
+    "pumpTypes": [
+      "ZAO",
+      "ZEO"
+    ],
+    "impellers": [
+      {
+        "diameterMm": 200.0,
+        "head": [
+          [
+            0,
+            76.934097
+          ],
+          [
+            50,
+            74.7851
+          ],
+          [
+            100,
+            69.627507
+          ],
+          [
+            150,
+            62.750716
+          ],
+          [
+            200,
+            52.005731
+          ],
+          [
+            250,
+            40.830946
+          ]
+        ],
+        "power": [
+          [
+            0,
+            27.155172
+          ],
+          [
+            50,
+            32.974138
+          ],
+          [
+            100,
+            39.439655
+          ],
+          [
+            150,
+            45.258621
+          ],
+          [
+            200,
+            47.198276
+          ],
+          [
+            250,
+            49.137931
+          ]
+        ],
+        "npshr": [
+          [
+            50,
+            3.111111
+          ],
+          [
+            90,
+            3.318519
+          ],
+          [
+            130,
+            3.733333
+          ],
+          [
+            170,
+            4.562963
+          ],
+          [
+            210,
+            6.014815
+          ],
+          [
+            250,
+            7.777778
+          ]
+        ]
+      },
+      {
+        "diameterMm": 225.0,
+        "head": [
+          [
+            0,
+            97.56447
+          ],
+          [
+            50,
+            96.275072
+          ],
+          [
+            100,
+            93.266476
+          ],
+          [
+            150,
+            88.538682
+          ],
+          [
+            200,
+            81.661891
+          ],
+          [
+            250,
+            70.057307
+          ],
+          [
+            300,
+            57.163324
+          ]
+        ],
+        "power": [
+          [
+            0,
+            37.5
+          ],
+          [
+            50,
+            45.905172
+          ],
+          [
+            100,
+            53.017241
+          ],
+          [
+            150,
+            59.482759
+          ],
+          [
+            200,
+            65.948276
+          ],
+          [
+            250,
+            69.827586
+          ],
+          [
+            300,
+            72.413793
+          ]
+        ],
+        "npshr": []
+      },
+      {
+        "diameterMm": 240.0,
+        "head": [
+          [
+            0,
+            113.037249
+          ],
+          [
+            50,
+            111.318052
+          ],
+          [
+            100,
+            109.169054
+          ],
+          [
+            150,
+            104.011461
+          ],
+          [
+            200,
+            97.56447
+          ],
+          [
+            250,
+            88.108883
+          ],
+          [
+            300,
+            75.2149
+          ]
+        ],
+        "power": [
+          [
+            0,
+            45.905172
+          ],
+          [
+            50,
+            53.663793
+          ],
+          [
+            100,
+            62.068966
+          ],
+          [
+            150,
+            69.181034
+          ],
+          [
+            200,
+            76.293103
+          ],
+          [
+            250,
+            82.758621
+          ],
+          [
+            300,
+            87.284483
+          ]
+        ],
+        "npshr": []
+      },
+      {
+        "diameterMm": 250.0,
+        "head": [
+          [
+            0,
+            125.931232
+          ],
+          [
+            50,
+            123.782235
+          ],
+          [
+            100,
+            121.633238
+          ],
+          [
+            150,
+            117.335244
+          ],
+          [
+            200,
+            110.888252
+          ],
+          [
+            250,
+            101.862464
+          ],
+          [
+            300,
+            91.117479
+          ]
+        ],
+        "power": [
+          [
+            0,
+            54.310345
+          ],
+          [
+            50,
+            62.715517
+          ],
+          [
+            100,
+            71.767241
+          ],
+          [
+            150,
+            80.172414
+          ],
+          [
+            200,
+            90.517241
+          ],
+          [
+            250,
+            98.275862
+          ],
+          [
+            300,
+            106.034483
+          ]
+        ],
+        "npshr": []
+      },
+      {
+        "diameterMm": 259.0,
+        "head": [
+          [
+            0,
+            136.246418
+          ],
+          [
+            50,
+            134.95702
+          ],
+          [
+            100,
+            133.237822
+          ],
+          [
+            150,
+            127.65043
+          ],
+          [
+            200,
+            121.203438
+          ],
+          [
+            250,
+            113.467049
+          ],
+          [
+            300,
+            101.432665
+          ],
+          [
+            350,
+            90.25788
+          ]
+        ],
+        "power": [
+          [
+            0,
+            63.362069
+          ],
+          [
+            50,
+            71.12069
+          ],
+          [
+            100,
+            80.172414
+          ],
+          [
+            150,
+            89.87069
+          ],
+          [
+            200,
+            100.215517
+          ],
+          [
+            250,
+            111.853448
+          ],
+          [
+            300,
+            121.551724
+          ],
+          [
+            350,
+            131.25
+          ]
+        ],
+        "npshr": [
+          [
+            50,
+            3.111111
+          ],
+          [
+            100,
+            3.318519
+          ],
+          [
+            150,
+            3.837037
+          ],
+          [
+            200,
+            4.977778
+          ],
+          [
+            250,
+            6.533333
+          ],
+          [
+            300,
+            8.088889
+          ],
+          [
+            350,
+            9.125926
+          ]
+        ]
+      }
+    ],
+    "sharedNpshr": [],
+    "verification": {
+      "headDeviationPercent": 2.08,
+      "powerDeviationPercent": 1.52,
+      "npshrDeviationPercent": 1.83,
+      "points": {
+        "head": 50,
+        "power": 50,
+        "npshr": 20
+      },
+      "pairedCurveNumber": "ZO_1701.29.01-1"
+    },
+    "notes": [
+      "Digitized manufacturer scan. Water duty at published RPM and Standard clearance only.",
+      "Efficiency derived from the source head and shaft power. NPSHr uses this sheet, not speed-scaled data from the paired sheet."
+    ],
+    "counterpartCurveNumber": "ZO_1701.29.01-1"
+  },
+  {
+    "size": "100-250",
+    "frequency": 60,
+    "rpm": 1775,
+    "poles": 4,
+    "curveNumber": "ZO_1701.29.04-1",
+    "originalNumber": "1701.29.04/1",
+    "sourceFile": "PerformanceCurve_ZO_60HZ_20070328.pdf",
+    "sourceSha256": "390ebe67a3356cd02a1da5131651598bc02b79ad33fea6096b91ac36b27c1a73",
+    "page": 34,
+    "specificSpeed": 28.0,
+    "maxSolidMm": 17.5,
+    "dischargeMm": 100,
+    "suctionMm": 150,
+    "clearance": "Standard",
+    "pumpTypes": [
+      "ZAO",
+      "ZEO"
+    ],
+    "impellers": [],
+    "sharedNpshr": [],
+    "verification": null,
+    "notes": [
+      "Indexed from chart and contents page. Hydraulic traces not verified for selection."
+    ],
+    "counterpartCurveNumber": "ZO_1701.29.02-1"
+  },
+  {
+    "size": "100-315",
+    "frequency": 60,
+    "rpm": 1775,
+    "poles": 4,
+    "curveNumber": "ZO_1701.31.04-1",
+    "originalNumber": "1701.31.04/1",
+    "sourceFile": "PerformanceCurve_ZO_60HZ_20070328.pdf",
+    "sourceSha256": "390ebe67a3356cd02a1da5131651598bc02b79ad33fea6096b91ac36b27c1a73",
+    "page": 35,
+    "specificSpeed": null,
+    "maxSolidMm": 23.0,
+    "dischargeMm": 100,
+    "suctionMm": 150,
+    "clearance": "Standard",
+    "pumpTypes": [
+      "ZAO",
+      "ZEO"
+    ],
+    "impellers": [],
+    "sharedNpshr": [],
+    "verification": null,
+    "notes": [
+      "Indexed from chart and contents page. Hydraulic traces not verified for selection."
+    ],
+    "counterpartCurveNumber": "ZO_1701.31.02-1"
+  },
+  {
+    "size": "100-400",
+    "frequency": 60,
+    "rpm": 1775,
+    "poles": 4,
+    "curveNumber": "ZO_1701.32.04-02",
+    "originalNumber": "1701.32.04/02",
+    "sourceFile": "PerformanceCurve_ZO_60HZ_20070328.pdf",
+    "sourceSha256": "390ebe67a3356cd02a1da5131651598bc02b79ad33fea6096b91ac36b27c1a73",
+    "page": 36,
+    "specificSpeed": 16.4,
+    "maxSolidMm": null,
+    "dischargeMm": 100,
+    "suctionMm": 150,
+    "clearance": "Standard",
+    "pumpTypes": [
+      "ZAO",
+      "ZEO"
+    ],
+    "impellers": [],
+    "sharedNpshr": [],
+    "verification": null,
+    "notes": [
+      "Indexed from chart and contents page. Hydraulic traces not verified for selection."
+    ],
+    "counterpartCurveNumber": "ZO_1701.32.02-02"
+  },
+  {
+    "size": "150-200",
+    "frequency": 60,
+    "rpm": 3550,
+    "poles": 2,
+    "curveNumber": "ZO_1701.34.03-02",
+    "originalNumber": "1701.34.03/02",
+    "sourceFile": "PerformanceCurve_ZO_60HZ_20070328.pdf",
+    "sourceSha256": "390ebe67a3356cd02a1da5131651598bc02b79ad33fea6096b91ac36b27c1a73",
+    "page": 37,
+    "specificSpeed": 54.8,
+    "maxSolidMm": null,
+    "dischargeMm": 150,
+    "suctionMm": 150,
+    "clearance": "Standard",
+    "pumpTypes": [
+      "ZAO",
+      "ZEO"
+    ],
+    "impellers": [],
+    "sharedNpshr": [],
+    "verification": null,
+    "notes": [
+      "Indexed from chart and contents page. Hydraulic traces not verified for selection."
+    ],
+    "counterpartCurveNumber": "ZO_1701.34.01-01"
+  },
+  {
+    "size": "150-200",
+    "frequency": 60,
+    "rpm": 1775,
+    "poles": 4,
+    "curveNumber": "ZO_1701.34.04-02",
+    "originalNumber": "1701.34.04/02",
+    "sourceFile": "PerformanceCurve_ZO_60HZ_20070328.pdf",
+    "sourceSha256": "390ebe67a3356cd02a1da5131651598bc02b79ad33fea6096b91ac36b27c1a73",
+    "page": 38,
+    "specificSpeed": 54.8,
+    "maxSolidMm": null,
+    "dischargeMm": 150,
+    "suctionMm": 150,
+    "clearance": "Standard",
+    "pumpTypes": [
+      "ZAO",
+      "ZEO"
+    ],
+    "impellers": [],
+    "sharedNpshr": [],
+    "verification": null,
+    "notes": [
+      "Indexed from chart and contents page. Hydraulic traces not verified for selection."
+    ],
+    "counterpartCurveNumber": "ZO_1701.34.02-01"
+  },
+  {
+    "size": "150-250",
+    "frequency": 60,
+    "rpm": 3550,
+    "poles": 2,
+    "curveNumber": "ZO_1701.35.03-1",
+    "originalNumber": "1701.35.03/1",
+    "sourceFile": "PerformanceCurve_ZO_60HZ_20070328.pdf",
+    "sourceSha256": "390ebe67a3356cd02a1da5131651598bc02b79ad33fea6096b91ac36b27c1a73",
+    "page": 39,
+    "specificSpeed": null,
+    "maxSolidMm": null,
+    "dischargeMm": 150,
+    "suctionMm": 150,
+    "clearance": "Standard",
+    "pumpTypes": [
+      "ZAO",
+      "ZEO"
+    ],
+    "impellers": [],
+    "sharedNpshr": [],
+    "verification": null,
+    "notes": [
+      "Indexed from chart and contents page. Hydraulic traces not verified for selection."
+    ],
+    "counterpartCurveNumber": "ZO_1701.35.01-1"
+  },
+  {
+    "size": "150-250",
+    "frequency": 60,
+    "rpm": 1775,
+    "poles": 4,
+    "curveNumber": "ZO_1701.35.04-1",
+    "originalNumber": "1701.35.04/1",
+    "sourceFile": "PerformanceCurve_ZO_60HZ_20070328.pdf",
+    "sourceSha256": "390ebe67a3356cd02a1da5131651598bc02b79ad33fea6096b91ac36b27c1a73",
+    "page": 40,
+    "specificSpeed": null,
+    "maxSolidMm": null,
+    "dischargeMm": 150,
+    "suctionMm": 150,
+    "clearance": "Standard",
+    "pumpTypes": [
+      "ZAO",
+      "ZEO"
+    ],
+    "impellers": [],
+    "sharedNpshr": [],
+    "verification": null,
+    "notes": [
+      "Indexed from chart and contents page. Hydraulic traces not verified for selection."
+    ],
+    "counterpartCurveNumber": "ZO_1701.35.02-1"
+  },
+  {
+    "size": "150-315",
+    "frequency": 60,
+    "rpm": 1775,
+    "poles": 4,
+    "curveNumber": "ZO_1701.36.04-1",
+    "originalNumber": "1701.36.04/1",
+    "sourceFile": "PerformanceCurve_ZO_60HZ_20070328.pdf",
+    "sourceSha256": "390ebe67a3356cd02a1da5131651598bc02b79ad33fea6096b91ac36b27c1a73",
+    "page": 41,
+    "specificSpeed": 28.5,
+    "maxSolidMm": 20.0,
+    "dischargeMm": 150,
+    "suctionMm": 150,
+    "clearance": "Standard",
+    "pumpTypes": [
+      "ZAO",
+      "ZEO"
+    ],
+    "impellers": [],
+    "sharedNpshr": [],
+    "verification": null,
+    "notes": [
+      "Indexed from chart and contents page. Hydraulic traces not verified for selection."
+    ],
+    "counterpartCurveNumber": "ZO_1701.36.02-1"
+  },
+  {
+    "size": "150-400",
+    "frequency": 60,
+    "rpm": 1775,
+    "poles": 4,
+    "curveNumber": "ZO_1701.37.04-1",
+    "originalNumber": "1701.37.04/1",
+    "sourceFile": "PerformanceCurve_ZO_60HZ_20070328.pdf",
+    "sourceSha256": "390ebe67a3356cd02a1da5131651598bc02b79ad33fea6096b91ac36b27c1a73",
+    "page": 42,
+    "specificSpeed": null,
+    "maxSolidMm": 23.0,
+    "dischargeMm": 150,
+    "suctionMm": 150,
+    "clearance": "Standard",
+    "pumpTypes": [
+      "ZAO",
+      "ZEO"
+    ],
+    "impellers": [],
+    "sharedNpshr": [],
+    "verification": null,
+    "notes": [
+      "Indexed from chart and contents page. Hydraulic traces not verified for selection."
+    ],
+    "counterpartCurveNumber": "ZO_1701.37.02-1"
+  },
+  {
+    "size": "200-250",
+    "frequency": 60,
+    "rpm": 3550,
+    "poles": 2,
+    "curveNumber": "ZO_1701.42.03-1",
+    "originalNumber": "1701.42.03/1",
+    "sourceFile": "PerformanceCurve_ZO_60HZ_20070328.pdf",
+    "sourceSha256": "390ebe67a3356cd02a1da5131651598bc02b79ad33fea6096b91ac36b27c1a73",
+    "page": 43,
+    "specificSpeed": null,
+    "maxSolidMm": null,
+    "dischargeMm": 200,
+    "suctionMm": 200,
+    "clearance": "Standard",
+    "pumpTypes": [
+      "ZAO",
+      "ZEO"
+    ],
+    "impellers": [],
+    "sharedNpshr": [],
+    "verification": null,
+    "notes": [
+      "Indexed from chart and contents page. Hydraulic traces not verified for selection."
+    ],
+    "counterpartCurveNumber": "ZO_1701.42.01-01"
+  },
+  {
+    "size": "200-250",
+    "frequency": 60,
+    "rpm": 1775,
+    "poles": 4,
+    "curveNumber": "ZO_1701.42.04-1",
+    "originalNumber": "1701.42.04/1",
+    "sourceFile": "PerformanceCurve_ZO_60HZ_20070328.pdf",
+    "sourceSha256": "390ebe67a3356cd02a1da5131651598bc02b79ad33fea6096b91ac36b27c1a73",
+    "page": 44,
+    "specificSpeed": 53.3,
+    "maxSolidMm": null,
+    "dischargeMm": 200,
+    "suctionMm": 200,
+    "clearance": "Standard",
+    "pumpTypes": [
+      "ZAO",
+      "ZEO"
+    ],
+    "impellers": [],
+    "sharedNpshr": [],
+    "verification": null,
+    "notes": [
+      "Indexed from chart and contents page. Hydraulic traces not verified for selection."
+    ],
+    "counterpartCurveNumber": "ZO_1701.42.02-01"
+  },
+  {
+    "size": "200-315",
+    "frequency": 60,
+    "rpm": 1775,
+    "poles": 4,
+    "curveNumber": "ZO_1701.43.04-1",
+    "originalNumber": "1701.43.04/1",
+    "sourceFile": "PerformanceCurve_ZO_60HZ_20070328.pdf",
+    "sourceSha256": "390ebe67a3356cd02a1da5131651598bc02b79ad33fea6096b91ac36b27c1a73",
+    "page": 45,
+    "specificSpeed": 38.4,
+    "maxSolidMm": 21.0,
+    "dischargeMm": 200,
+    "suctionMm": 200,
+    "clearance": "Standard",
+    "pumpTypes": [
+      "ZAO",
+      "ZEO"
+    ],
+    "impellers": [],
+    "sharedNpshr": [],
+    "verification": null,
+    "notes": [
+      "Indexed from chart and contents page. Hydraulic traces not verified for selection."
+    ],
+    "counterpartCurveNumber": "ZO_1701.43.02-1"
+  },
+  {
+    "size": "200-400",
+    "frequency": 60,
+    "rpm": 1775,
+    "poles": 4,
+    "curveNumber": "ZO_1701.44.04-1",
+    "originalNumber": "1701.44.04/1",
+    "sourceFile": "PerformanceCurve_ZO_60HZ_20070328.pdf",
+    "sourceSha256": "390ebe67a3356cd02a1da5131651598bc02b79ad33fea6096b91ac36b27c1a73",
+    "page": 46,
+    "specificSpeed": null,
+    "maxSolidMm": 26.0,
+    "dischargeMm": 200,
+    "suctionMm": 200,
+    "clearance": "Standard",
+    "pumpTypes": [
+      "ZAO",
+      "ZEO"
+    ],
+    "impellers": [],
+    "sharedNpshr": [],
+    "verification": null,
+    "notes": [
+      "Indexed from chart and contents page. Hydraulic traces not verified for selection."
+    ],
+    "counterpartCurveNumber": "ZO_1701.44.02-1"
+  },
+  {
+    "size": "250-315",
+    "frequency": 60,
+    "rpm": 1775,
+    "poles": 4,
+    "curveNumber": "ZO_1701.48.04-1",
+    "originalNumber": "1701.48.04/1",
+    "sourceFile": "PerformanceCurve_ZO_60HZ_20070328.pdf",
+    "sourceSha256": "390ebe67a3356cd02a1da5131651598bc02b79ad33fea6096b91ac36b27c1a73",
+    "page": 47,
+    "specificSpeed": null,
+    "maxSolidMm": 28.0,
+    "dischargeMm": 250,
+    "suctionMm": 250,
+    "clearance": "Standard",
+    "pumpTypes": [
+      "ZAO",
+      "ZEO"
+    ],
+    "impellers": [],
+    "sharedNpshr": [],
+    "verification": null,
+    "notes": [
+      "Indexed from chart and contents page. Hydraulic traces not verified for selection."
+    ],
+    "counterpartCurveNumber": "ZO_1701.48.02-1"
+  },
+  {
+    "size": "250-400",
+    "frequency": 60,
+    "rpm": 1775,
+    "poles": 4,
+    "curveNumber": "ZO_1701.49.04-2",
+    "originalNumber": "1701.49.04/2",
+    "sourceFile": "PerformanceCurve_ZO_60HZ_20070328.pdf",
+    "sourceSha256": "390ebe67a3356cd02a1da5131651598bc02b79ad33fea6096b91ac36b27c1a73",
+    "page": 48,
+    "specificSpeed": 35.8,
+    "maxSolidMm": 27.0,
+    "dischargeMm": 250,
+    "suctionMm": 250,
+    "clearance": "Standard",
+    "pumpTypes": [
+      "ZAO",
+      "ZEO"
+    ],
+    "impellers": [],
+    "sharedNpshr": [],
+    "verification": null,
+    "notes": [
+      "Indexed from chart and contents page. Hydraulic traces not verified for selection."
+    ],
+    "counterpartCurveNumber": "ZO_1701.49.02-2"
+  },
+  {
+    "size": "300-400",
+    "frequency": 60,
+    "rpm": 1775,
+    "poles": 4,
+    "curveNumber": "ZO_1701.54.04-1",
+    "originalNumber": "1701.54.04/1",
+    "sourceFile": "PerformanceCurve_ZO_60HZ_20070328.pdf",
+    "sourceSha256": "390ebe67a3356cd02a1da5131651598bc02b79ad33fea6096b91ac36b27c1a73",
+    "page": 49,
+    "specificSpeed": 46.6,
+    "maxSolidMm": 36.0,
+    "dischargeMm": 300,
+    "suctionMm": 300,
+    "clearance": "Standard",
+    "pumpTypes": [
+      "ZAO",
+      "ZEO"
+    ],
+    "impellers": [],
+    "sharedNpshr": [],
+    "verification": null,
+    "notes": [
+      "Indexed from chart and contents page. Hydraulic traces not verified for selection."
+    ],
+    "counterpartCurveNumber": "ZO_1701.54.02-1"
+  },
+  {
+    "size": "400-500",
+    "frequency": 60,
+    "rpm": 1150,
+    "poles": 6,
+    "curveNumber": "ZO_1701.58.06-1",
+    "originalNumber": "1701.58.06/1",
+    "sourceFile": "PerformanceCurve_ZO_60HZ_20070328.pdf",
+    "sourceSha256": "390ebe67a3356cd02a1da5131651598bc02b79ad33fea6096b91ac36b27c1a73",
+    "page": 50,
+    "specificSpeed": null,
+    "maxSolidMm": 43.0,
+    "dischargeMm": 400,
+    "suctionMm": 400,
+    "clearance": "Standard",
+    "pumpTypes": [
+      "ZAO",
+      "ZEO"
+    ],
+    "impellers": [],
+    "sharedNpshr": [],
+    "verification": null,
+    "notes": [
+      "Indexed from chart and contents page. Hydraulic traces not verified for selection."
+    ],
+    "counterpartCurveNumber": null
+  }
+]

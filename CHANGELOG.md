@@ -1,5 +1,76 @@
 # CFL Engineering Workbench version log
 
+## 1.2.20 | 2026-12-11 | 24
+
+- Corrected the X 100-450 impeller range to 350-458 mm for selection, trim interpolation and curve reports. The 186 m3/h at 235 m duty remains at 414.82 mm. All 36 Z chart sizes passed the 2,950 rpm selection check.
+- Added 154 BB3 MSD/MSD2 curve records, with 126 enabled sheets checked against stage limits. Preserved explicit minimum flows and distinguished documented water minimum flows from reference-only NPSHr markers.
+- Improved XO-family efficiency and shaft-power plot continuity, added the editable equipment worksheet and updated GA configuration options.
+- Known limitation: GA drawing generation fails for configurations that require block `M12x220`, which is absent from the current template.
+
+## Daily | 2026-12-11
+
+- Corrected the X 100-450 (XE, 2,950 rpm, OH_676) full impeller from 450 to 458 mm to match the confirmed 350-458 mm range. Selection, trim interpolation and report curves use the corrected diameter with the original hydraulic points.
+
+## Daily | 2026-12-10
+
+- Applied the Sulzer MSD/MSD2 manual's water MCSF at the published inlet NPSHr start and the AHLSTAR continuous-flow convention on identified APP/EPP/NPP/WPP sheets. Exact catalog limits still take priority. Unverified curves retain reference-only plot labels; neither a thermal minimum nor a lower approved flow is inferred.
+
+- Kept catalog MCSF lines on performance curves. Where no MCSF is stored, the preview and reports now mark the selected inlet NPSHr curve's starting flow as a reference, not a certified limit. This applies to BB3 MSD/MSD2 and the other pump families; selection limits are unchanged.
+
+- Imported 154 new BB3 curves under XDA (MSD-479 through MSD-632) from the 50 Hz MSD and MSD2 books; the existing BB3_418 was not duplicated. The library retains each printed pump type, hydraulic size, drawing number and source page. Stage selection uses the model-specific CW/CCW dimensional tables matched by suction arrangement, including the separate P/R table. 126 new curves are selectable; 22 earlier revisions and six sheets with unresolved diameters are retained for review.
+
+- Checked all 36 sizes on page 2 of the Z 50 Hz book against their individual 2,950 rpm sheets. Restored six missing two-pole sizes, applied the published subtype restrictions and added digitized high-speed head, shaft power and NPSHr data for 100-450, 150-450, 200-450 and 250-400. Paired trim diameters are displayed together. Other speed bands retain their existing data.
+
+- Replaced the separate equipment, motor, configuration and batch-edit controls in Submissions with an inline equipment worksheet. Kept per-equipment review and locked selection values, and renamed project settings to 基本信息.
+
+- Changed the best-efficiency point (BEP) dot and its legend symbol to match the green efficiency curve in the preview and exported reports.
+
+- Added optional per-equipment GA settings to the submission form and batch editor: self-priming with expeller, casing jacket, baseplate drain pan and centerline offset. Settings are stored with the project; GA block selection is unchanged.
+
+- Replaced the embedded general arrangement (GA) drawing template with the supplied GA-MOD.dwg. GA generation rules and the PID and SEC templates are unchanged.
+
+- Rounded changes of slope on XO-family plots with a shape-preserving fit rather than smoothing redundant sampling-grid points. Retained the rated duty, source endpoints, and the power calculated from the displayed head and efficiency.
+- The XO plot omits the BEP marker and its derived report values when the efficiency trace does not bracket a peak.
+
+- Corrected interrupted XO, XAO and XEO efficiency and shaft-power plots in the preview and exported curves. The plot now uses the crossings of the rated head curve and the original efficiency contours, and interpolates only between supported values. Selection limits and the source data are unchanged.
+
+## Daily | 2026-12-09
+
+- Restored the 66% efficiency contour on XO-017 (50-200 at 2950 rpm), closing the gaps in the XAO and XEO efficiency and calculated shaft-power plots.
+
+## 1.2.19 | 2026-12-09 | 23
+
+- Smoothed the XO, XAO, and XEO head, efficiency, NPSHr and shaft-power plots in the preview and PDF. Bridged short efficiency gaps only between comparable readings and left the selection calculation and its limits unchanged.
+
+- Added the XO selection-verification catalog with XAO and XEO models, original sizes, and 110 new curve numbers (XO-001 through XO-110). Kept the source drawing numbers and compared matching 50/60 Hz sheets without substituting speed-scaled data during selection.
+- Added digitized head, NPSHr, and efficiency contours at catalog RPMs. Estimated shaft power from the calculated duty and efficiency, and held sheets with conflicting size or flow information for review.
+- Verified the six fitted traces in 315 reports across 105 source sheets and all three model names, at 50 Hz and 60 Hz. Five sheets did not have a verified selectable duty point in this check.
+- Shared the ZE7/ZE8 GA accessory and dimension blocks, including `lengqueshui8` and `tuxingQ8`. Kept the existing right-hand exchanger name `huanreqi8you` and the separate ZE7 pump outline and database.
+
+## Daily | 2026-12-08
+
+- Indexed 110 published ZAO/ZEO curve sheets under ZO. Enabled eight scans verified in 50/60 Hz pairs for 25-200, 40-200 and 100-250 at the printed RPMs. Held other curves for digitization. NPSHr comes from the selected sheet, with no cross-speed extrapolation.
+
+## Daily | 2026-12-07
+
+- Start the preferred operating region unchecked on every workbench load, even if an older build saved it as enabled. The option can still be turned on for the current page.
+
+## 1.2.18 | 2026-12-07 | 22
+
+- Kept manual adjustment and estimate notes in the pump preview only. Chinese and English curve PDFs retain the rated values and curves without those notes in the legend or table.
+- Added a batch command to export only confirmed equipment curves to a chosen folder without changing the project folder.
+
+- Hid preferred operating region shading and its legend entry by default. Users can still turn it on for previews and exports.
+
+- Updated the bundled ZTools flange data to use HG/T 20615 and Class notation. Normalized legacy nozzle and connection labels when generating drawings without changing ASME labels.
+- Kept optional title-block text blank in GA, SEC and PID instead of printing Excel's numeric zero. Numeric drawing values are unchanged.
+
+## Daily | 2026-12-06
+
+- Verified X/Z 80-250 (`OH_727`) at 95 m³/h and 90 m against HydCalc and added it to the 2975 rpm reference-speed selection. The original curve data is unchanged.
+
+- Added a labeled 2975 rpm reference option for the exact X/Z 100-250 model at 50 Hz when the default 2950 rpm cannot make the requested head. Fixed speeds and flow and NPSH limits remain enforced.
+
 ## Daily | 2026-12-04
 
 - Added a preferred operating area toggle for the curve preview, print, and single or batch PDFs. It hides the shading and its legend entry together without changing selection limits or warnings.

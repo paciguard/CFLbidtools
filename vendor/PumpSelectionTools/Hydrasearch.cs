@@ -312,7 +312,19 @@ namespace PumpSelectionTools
 
     public static class HydcalcZSelection
     {
+        // Reference speeds confirmed against HydCalc, keyed by the matched hydraulic curve.
+        private static readonly Dictionary<string, int> HydcalcReferenceSpeeds = new(StringComparer.OrdinalIgnoreCase)
+        {
+            ["OH_673"] = 2975, // Z 100-250
+            ["OH_727"] = 2975, // Z 80-250
+        };
         private static readonly Dictionary<string, HydcalcCurve> CurveCache = new Dictionary<string, HydcalcCurve>(StringComparer.OrdinalIgnoreCase);
+
+        private static bool ChartTemperatureAllowed(Z2950Sheet sheet, string subtype, double temperature) =>
+            HydcalcCatalog.Bundled.Properties.Any(p => p.Field(1) == sheet.Size && p.Field(0) is "ZA" or "ZE" or "ZF" &&
+                sheet.Models.Contains("X" + p.Field(0).Substring(1)) && (subtype == null || subtype.Substring(1) == p.Field(0).Substring(1)) &&
+                HydcalcCatalog.TryNumber(p.Field(5), out var hot) && HydcalcCatalog.TryNumber(p.Field(6), out var cold) &&
+                temperature >= cold && temperature <= hot);
 
         public static HydcalcCurve MatchCurve(string size)
         {
@@ -336,7 +348,7 @@ namespace PumpSelectionTools
 
         public static List<HydcalcSelection> Search(double flow, double head, double? npsha, int hz, int? poles,
             int? fixedRpm = null, double viscosityCst = 1, int? stages = null, HydcalcClearance? clearance = null,
-            string size = null, bool reviewModelFlow = false)
+            string size = null, bool reviewModelFlow = false, string subtype = null, double? temperature = null)
         {
             var results = new List<HydcalcSelection>();
             if ((stages.HasValue && stages != 1) || flow <= 0 || head <= 0 || double.IsNaN(flow) || double.IsNaN(head) ||
@@ -355,23 +367,40 @@ namespace PumpSelectionTools
                     !HydcalcDuty.MatchesSize(size, row.PumpSize) || row.Rpm <= 0) continue;
                 var curve = MatchCurve(row.PumpSize);
                 if (curve == null || (clearance != null && curve.Clearance != clearance)) continue;
-                foreach (int pole in CentrifugalSearch.GetAllowedPoles(row).Distinct())
+                var allowedPoles = CentrifugalSearch.GetAllowedPoles(row).Distinct().ToList();
+                Z2950Catalog.Sheets.TryGetValue(row.PumpSize, out var sheet);
+                bool atChartSpeed = sheet != null && hz == 50 && (fixedRpm is null or 2950) && subtype is (null or "XA" or "XE" or "XF");
+                if (atChartSpeed && sheet.Supports(subtype) && !allowedPoles.Contains(2)) allowedPoles.Add(2);
+                foreach (int pole in allowedPoles)
                 {
                     int rpm;
                     if ((poles.HasValue && poles.Value != pole) || !CentrifugalSearch.PoleSpeedMap.TryGetValue((hz, pole), out rpm)) continue;
                     if (fixedRpm.HasValue) rpm = fixedRpm.Value;
+                    var chart = atChartSpeed && rpm == 2950 ? sheet : null;
+                    if (chart != null && (pole != 2 || !chart.Supports(subtype))) continue;
                     double speedRatio = (double)rpm / row.Rpm;
-                    if (!reviewModelFlow && flow >= 1.2 * row.BepFlow * speedRatio) continue;
                     if (!seen.Add(row.PumpSize + "@" + rpm)) continue;
                     double ratio, actualHead, efficiency, npshr;
                     var options = new HydcalcSizingOptions();
+                    var property = new HydcalcRecord { Id = "Z Excel", Fields = new[] { "Z", row.PumpSize, "", "", "", "", "", "", "", "卧式" } };
+                    if (chart != null && Z2950Catalog.Trace(chart) is PdfTrimCurves published)
+                    {
+                        if (temperature.HasValue && !ChartTemperatureAllowed(chart, subtype, temperature.Value)) continue;
+                        var duty = new HydcalcDuty { Flow = flow, Head = head, Density = 1000, Hz = hz, Npsha = npsha,
+                            ViscosityCst = viscosityCst, Stages = stages, Clearance = clearance, ReviewModelFlow = reviewModelFlow };
+                        var candidate = HydcalcSizing.FromPdf(property, curve, published with {
+                            MinimumFlowM3h = row.MinFlow > 0 ? row.MinimumStableFlowAt(rpm) : null
+                        }, duty, options, rpm);
+                        if (candidate != null) { candidate.ChartSheet = chart; results.Add(candidate); }
+                        continue;
+                    }
+                    if (!reviewModelFlow && flow >= 1.2 * row.BepFlow * speedRatio) continue;
                     if (!HydcalcSizing.TryDiameter(curve, null, 1, rpm, flow, head,
                         curve.MinDiameterMm.Value / curve.MaxDiameterMm.Value, out ratio, viscosityCst)) continue;
                     bool automatic = flow >= 1.1 * row.MinimumStableFlowAt(rpm, ratio) &&
                         flow < 1.2 * row.BepFlow * speedRatio && !(viscosityCst > 1 &&
                         flow >= 1.2 * row.BepFlow * speedRatio * HydcalcSizing.FlowCorrection(curve, rpm, ratio, viscosityCst));
                     if (!reviewModelFlow && !automatic) continue;
-                    var property = new HydcalcRecord { Id = "Z Excel", Fields = new[] { "Z", row.PumpSize, "", "", "", "", "", "", "", "卧式" } };
                     var review = reviewModelFlow ? HydcalcSizing.ReviewFlow(flow, HydcalcSizing.RatedBepFlow(curve, rpm, ratio, viscosityCst),
                         row.MinFlow > 0 ? row.MinimumStableFlowAt(rpm, ratio) : null, estimated: false, automatic) : null;
                     if (review?.Allowed == false)
@@ -386,8 +415,26 @@ namespace PumpSelectionTools
                         Property = property,
                         Curve = curve, Stages = 1, Rpm = rpm, DiameterRatio = ratio, Flow = flow, Head = actualHead,
                         Efficiency = efficiency, Npshr = npshr, PowerKw = 1000 * 9.81 * flow / 3600 * actualHead / (efficiency / 100) / 1000,
-                        Options = options, ViscosityCst = viscosityCst, FlowReview = review
+                        Options = options, ViscosityCst = viscosityCst, FlowReview = review,
+                        ChartSheet = chart
                     });
+                }
+            }
+            if (results.Count == 0 && reviewModelFlow && !fixedRpm.HasValue && hz == 50 && (poles is null or 2) &&
+                !string.IsNullOrWhiteSpace(size))
+            {
+                int nominalRpm = CentrifugalSearch.PoleSpeedMap[(50, 2)];
+                var curve = MatchCurve(size.Trim());
+                if (curve != null && HydcalcReferenceSpeeds.TryGetValue(curve.CurveNumber, out int referenceRpm) &&
+                    HydcalcSizing.TryHead(curve, null, 1, nominalRpm, 1, flow, out var fullDiameterHead, viscosityCst) &&
+                    head > fullDiameterHead + 1e-6)
+                {
+                    foreach (var candidate in Search(flow, head, npsha, hz, 2, referenceRpm,
+                        viscosityCst, stages, clearance, size, reviewModelFlow, subtype, temperature).Where(item => item.FlowReview?.Allowed != false))
+                    {
+                        candidate.ReferenceSpeedFromRpm = nominalRpm;
+                        results.Add(candidate);
+                    }
                 }
             }
             return results;
@@ -395,6 +442,7 @@ namespace PumpSelectionTools
 
         public static double RatedEfficiency(HydcalcSelection selection)
         {
+            if (selection.PdfReference != null) return selection.Efficiency;
             double efficiency, bepFlow, bepEfficiency;
             if (!HydcalcSizing.TryCorrection(selection.Curve, selection.Rpm, selection.DiameterRatio, selection.ViscosityCst, out var correction))
                 return selection.Efficiency;

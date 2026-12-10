@@ -61,12 +61,20 @@ footer{justify-content:flex-end;border-bottom:0;border-top:1px solid var(--line)
 #batch-models{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:8px;margin-top:8px}
 .batch-include{display:flex;align-items:center;gap:8px;margin-top:6px}
 .batch-include input{width:auto}
-#batch-settings{width:min(920px,96vw)}
-#batch-settings-fields{padding:12px;max-height:65dvh;overflow:auto}
-#batch-settings-fields fieldset{border:1px solid var(--line);margin:0 0 10px;min-width:0}
-.batch-parameter-group{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,185px),1fr));gap:8px;margin-bottom:8px}
-.batch-parameter-group h3{grid-column:1/-1;margin:0;font-size:13px}
-#batch-settings-status{padding:0 12px;color:#742e20}
+.sheet-scroll{overflow:auto;max-height:23rem;margin-top:9px;border:1px solid var(--line)}
+#sheet-group{width:auto;max-width:100%;margin:0}
+#sheet-status{font-size:12px;color:var(--muted)}
+#sheet-table{border-spacing:0;min-width:100%;font-size:13px}
+#sheet-table :is(th,td){border-right:1px solid var(--line);border-bottom:1px solid var(--line);padding:4px;text-align:left}
+#sheet-table th{background:#f0f5f4}
+#sheet-table thead th{position:sticky;top:0;z-index:2;min-width:9rem}
+#sheet-table tr>:first-child{position:sticky;left:0;z-index:1;width:10rem;min-width:8rem;max-width:10rem;overflow-wrap:anywhere}
+#sheet-table thead th:first-child{z-index:3}
+#sheet-table :is(input:not([type=checkbox]),select){width:100%;min-width:8rem;min-height:32px;margin:0;padding:4px}
+#sheet-table .sheet-locked{color:var(--muted);background:#f6f8f8}
+#sheet-table .sheet-changed{background:#cae8e2}
+#sheet-table details{padding:2px;border:0;background:none;font-weight:normal}
+#sheet-table small{white-space:pre-line}
 .creation-summary{padding:8px 15px;white-space:pre-line}
 #duty-transfer{border-left:3px solid var(--accent)}
 #transfer-status:empty{display:none}

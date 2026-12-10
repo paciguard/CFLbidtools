@@ -50,7 +50,10 @@ namespace PumpSelectionTools
                 var property = new HydcalcRecord { Id = "AHLSTAR-" + row.Page, Fields = new[] { row.Family, row.Size } };
                 var curve = new HydcalcCurve { Id = property.Id, Name = row.CurveNumber, Header = property.Fields };
                 var head = reference.Impellers.SelectMany(impeller => impeller.Head).ToArray();
-                sources.Add(new(row, reference, property, curve, head.Max(point => point[0]), head.Max(point => point[1])));
+                // N14800 covers these named process pumps, not every legacy A-series sheet.
+                var rated = row.Family is "APP" or "EPP" or "NPP" or "WPP"
+                    ? reference with { WaterMinimumLabel = CurveFlowLimit.AhlstarWater } : reference;
+                sources.Add(new(row, rated, property, curve, head.Max(point => point[0]), head.Max(point => point[1])));
             }
             return sources.ToArray();
         }

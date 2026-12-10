@@ -56,7 +56,8 @@ export function fillReport(container, pump, duty, report, details) {
       ['Speed criteria', duty.rpm != null ? 'Fixed speed' : duty.poles != null ? duty.poles + ' poles' : null],
       ['Speed, rated', format(pump.rpm, 'rpm')], ['Hydraulic group', pump.group],
       ['Clearance', pump.clearance],
-      ['Impeller diameter, rated', format(pump.diameter, 'mm')],
+      pump.companionDiameter == null ? ['Impeller diameter, rated', format(pump.diameter, 'mm')] :
+        ['Rated diameter pair', format(pump.diameter) + ' × ' + format(pump.companionDiameter, 'mm')],
       ['Impeller diameter, maximum', format(pump.maxDiameter, 'mm')],
       ['Impeller diameter, minimum', format(pump.minDiameter, 'mm')],
       [pump.ratingOverride?.efficiency != null ? 'Efficiency (manual)' : pump.trimPerformanceEstimated ? 'Efficiency (est.)' : 'Efficiency', format(pump.efficiency, '%')],
@@ -65,7 +66,11 @@ export function fillReport(container, pump, duty, report, details) {
         pump.sourceRpm || report.viscosityCst > 1 ? 'NPSH required (est.)' : 'NPSH required', format(pump.npshr, 'm')],
       ['NPSH margin required'], ['Impeller suction', pump.suction],
       ['Ns / Nss (rated BEP est.)', ns === '-' && nss === '-' ? null : ns + ' / ' + nss + ' US'],
-      ['MCSF (curve estimate)', format(report.mcsfFlow, 'm³/h')],
+      report.manualWaterMinimumFlow != null
+        ? [report.mcsfFlow != null ? 'MCSF (water curve)' : 'Minimum continuous flow (water curve)', format(report.manualWaterMinimumFlow, 'm³/h')]
+        : report.npshrStartReferenceFlow != null
+        ? ['NPSHr start flow (reference)', format(report.npshrStartReferenceFlow, 'm³/h')]
+        : ['MCSF', format(report.mcsfFlow, 'm³/h')],
       ['Shutoff head (rated)', format(report.shutoffHead, 'm')],
       ['Head rise to shutoff', report.shutoffHead > 0 && pump.head > 0
         ? format((report.shutoffHead / pump.head - 1) * 100, '%') : null],

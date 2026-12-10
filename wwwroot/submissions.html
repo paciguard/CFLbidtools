@@ -30,8 +30,20 @@
   </section>
   <section>
     <div class="section-title"><h2>项目信息</h2><strong id="project">请选择或新建项目</strong></div>
-    <div class="actions"><button data-form="project" data-job disabled>项目设置</button><button id="choose-project-folder" type="button" data-host-control disabled><i data-lucide="folder-open"></i> 选择工作目录</button><button id="excel" data-job disabled><i data-lucide="download"></i> 导出 Excel</button></div>
+    <div class="actions"><button data-form="project" data-job disabled>基本信息</button><button id="choose-project-folder" type="button" data-host-control disabled><i data-lucide="folder-open"></i> 选择工作目录</button><button id="excel" data-job disabled><i data-lucide="download"></i> 导出 Excel</button></div>
     <p id="project-folder-status" role="status" hidden></p>
+  </section>
+  <section id="equipment-sheet" hidden aria-labelledby="equipment-sheet-title">
+    <form id="sheet-form">
+      <div class="section-title"><h2 id="equipment-sheet-title">设备参数一览表</h2>
+        <div class="actions"><output id="sheet-status" aria-live="polite"></output>
+          <select id="sheet-group" aria-label="显示参数组"><option value="">全部参数</option></select>
+          <button id="sheet-reset" type="button" data-host-control title="重新载入参数" aria-label="重新载入参数"><i data-lucide="rotate-ccw"></i></button>
+          <button id="sheet-save" class="primary" data-host-control type="submit" disabled><i data-lucide="save"></i> 保存更改</button>
+        </div>
+      </div>
+      <div class="sheet-scroll" tabindex="0" aria-label="设备参数表格"><table id="sheet-table"></table></div>
+    </form>
   </section>
   <div class="columns">
     <div>
@@ -46,7 +58,7 @@
             <output id="pump-input-status" aria-live="polite"></output>
           </div>
         </form>
-        <div class="actions"><button id="open-batch-settings" data-equipment disabled>批量图纸参数</button><button data-form="equipment" data-equipment disabled>设备参数</button><button data-form="motor" data-equipment disabled>电机规格</button><button data-form="configuration" data-equipment disabled>API 版本、轴承与方案</button><button data-form="pid" data-equipment disabled>管仪参数</button><button data-form="materials" data-equipment disabled>剖面材料</button><button data-form="utility" data-equipment disabled>公用工程参数</button></div>
+        <div class="actions"><button data-form="ga" data-equipment disabled>GA 外形配置</button><button data-form="pid" data-equipment disabled>管仪参数</button><button data-form="materials" data-equipment disabled>剖面材料</button><button data-form="utility" data-equipment disabled>公用工程参数</button></div>
         <p id="batch-settings-note" role="alert"></p>
         <div class="actions"><button id="calculate" class="primary" data-equipment disabled>计算项目数据</button><button id="utility" data-equipment disabled>计算公用工程</button></div>
         <p id="calculation"></p>
@@ -69,13 +81,6 @@
     </section>
   </div>
 </main>
-<dialog id="batch-settings" aria-labelledby="batch-settings-title">
-  <form id="batch-settings-form">
-    <div class="dialog-title"><h2 id="batch-settings-title">批量图纸参数</h2><button id="close-batch-settings" type="button">关闭</button></div>
-    <div id="batch-settings-fields"></div><p id="batch-settings-status" role="alert"></p>
-    <footer><button id="save-batch-settings" class="primary" type="submit">保存全部参数</button></footer>
-  </form>
-</dialog>
 <dialog id="dialog"><form id="form"><div class="dialog-title"><h2 id="dialogTitle"></h2><button type="button" id="cancel">关闭</button></div><div id="fields"></div><p id="formError" role="alert"></p><footer><button type="submit" class="primary">保存参数</button></footer></form></dialog>
 <dialog id="creationComplete" class="completion-dialog" aria-labelledby="creationCompleteTitle" aria-describedby="creationSummary"><div class="dialog-title"><h2 id="creationCompleteTitle">图纸生成完成</h2></div><p id="creationSummary" class="creation-summary"></p><form method="dialog"><footer><button class="primary" autofocus>确定</button></footer></form></dialog>
 <p id="message" role="alert" hidden></p>

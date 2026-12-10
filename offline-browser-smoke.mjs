@@ -34,6 +34,8 @@ try {
     engine.stdin.write(text + '\n');
   }));
   await context.addInitScript(() => {
+    if (window.top === window && location.origin === 'https://appassets.androidplatform.net')
+      localStorage.setItem('cfl.showPreferredRegion', 'true');
     window.CflDevice = { request: text => window.cflTestNative(text).then(reply => {
       // Reproduce the native WebView's large message delivery.
       const json = JSON.stringify(reply);
@@ -200,15 +202,12 @@ try {
   await page.locator('#results').getByRole('button', { name: 'A 23-40', exact: true }).waitFor();
   await page.locator('#export-curve:enabled').waitFor();
   const showRegion = page.locator('#show-preferred-region');
-  assert.equal(await showRegion.isChecked(), true);
-  assert.match(await chartSvg(), /Preferred region \(est\.\)/);
-  const displayedRating = await page.locator('#rated-power').textContent();
-  await showRegion.uncheck();
-  await page.locator('#export-curve:enabled').waitFor();
+  assert.equal(await page.evaluate(() => localStorage.getItem('cfl.showPreferredRegion')), 'true');
+  assert.equal(await showRegion.isChecked(), false);
   assert.doesNotMatch(await chartSvg(), /Preferred region/);
   assert.match(await chartSvg(), /Efficiency \(%\)/);
-  assert.equal(await page.locator('#rated-power').textContent(), displayedRating);
-  assert.equal(await page.evaluate(() => localStorage.getItem('cfl.showPreferredRegion')), 'false');
+  const displayedRating = await page.locator('#rated-power').textContent();
+  await page.evaluate(() => localStorage.removeItem('cfl.showPreferredRegion'));
   await headChart.screenshot({ path: fileURLToPath(new URL('preferred-region-hidden-phone.png', output)) });
   await page.locator('#export-curve').click();
   await page.locator('#export-curve:enabled').waitFor();
@@ -217,6 +216,11 @@ try {
   await showRegion.check();
   await page.locator('#export-curve:enabled').waitFor();
   assert.match(await chartSvg(), /Preferred region \(est\.\)/);
+  assert.equal(await page.evaluate(() => localStorage.getItem('cfl.showPreferredRegion')), null);
+  assert.equal(await page.locator('#rated-power').textContent(), displayedRating);
+  await showRegion.uncheck();
+  await page.locator('#export-curve:enabled').waitFor();
+  assert.doesNotMatch(await chartSvg(), /Preferred region/);
   await page.locator('#duty-form [name=flow]').fill('30');
   await page.locator('#duty-form [name=head]').fill('150');
   await page.locator('#duty-form [name=rpm]').fill('2980');
@@ -243,11 +247,12 @@ try {
   await page.locator('#metrics [name=efficiency]').fill('23');
   await page.locator('#metrics [name=npshr]').fill('2.5');
   await page.locator('#rating-status').filter({ hasText: '修正未应用' }).waitFor();
-  for (const selector of ['#export-curve', '#print', '#confirm-pump', '#batch-export', '#batch-transfer'])
+  for (const selector of ['#export-curve', '#print', '#confirm-pump', '#batch-export', '#batch-export-confirmed', '#batch-transfer'])
     assert.equal(await page.locator(selector).isDisabled(), true, selector + ' accepted an unapplied rating');
   await page.locator('#apply-rating').click();
   await page.locator('#rated-power').filter({ hasText: '2.96 / 4 kW' }).waitFor();
   assert.equal(await page.locator('#batch-export').isDisabled(), true);
+  assert.equal(await page.locator('#batch-export-confirmed').isDisabled(), true);
   await confirmRating.click();
   await page.locator('#batch-export:enabled').waitFor();
   await units.selectOption('us');
@@ -256,6 +261,11 @@ try {
   await page.locator('#export-curve').click();
   await page.locator('#export-curve:enabled').waitFor();
   assert.ok(saves.some(file => file.name === 'Curve_XC32-160_2950RPM_V0.pdf' && file.size > 1000));
+  const beforeConfirmedSave = saves.length;
+  await page.locator('#batch-export-confirmed').click();
+  await page.locator('#batch-status').getByText('已导出 1 项曲线。').waitFor();
+  assert.equal(saves.length, beforeConfirmedSave + 1);
+  assert.deepEqual(lastCurveExport.ratingOverride, { efficiency: 23, npshr: 2.5 });
   await units.selectOption('metric');
   await page.locator('#rated-power').filter({ hasText: '2.96 / 4 kW' }).waitFor();
   await page.locator('#reset-rating').click();
@@ -280,6 +290,26 @@ try {
   await units.selectOption('metric');
   await densityUnit.selectOption('metric');
   await page.locator('#rated-power').filter({ hasText: '2.96 / 4 kW' }).waitFor();
+
+  await page.locator('#duty-form [name=family]').selectOption('X');
+  await subtype.selectOption('XA');
+  await page.locator('#duty-form [name=poles]').selectOption('2');
+  for (const [size, ratedFlow, ratedHead] of [['100-250', '210', '85'], ['80-250', '95', '90']]) {
+    await page.locator('#duty-form [name=size]').selectOption(size);
+    await page.locator('#duty-form [name=rpm]').fill('');
+    await flow.fill(ratedFlow);
+    await head.fill(ratedHead);
+    await page.locator('#duty-form button[type=submit]').click();
+    await page.locator('#selection-status').filter({ hasText: '2,975 rpm' }).waitFor();
+    assert.equal(await page.locator('#selection-title').textContent(), 'XA ' + size);
+    assert.match(await page.locator('#selection-status').textContent(), /请核实电机实际运行转速/);
+    await page.locator('#export-curve:enabled').waitFor();
+    assert.match(await chartSvg(), /2975 rpm/);
+    await page.locator('#duty-form [name=rpm]').fill('2950');
+    await page.locator('#duty-form button[type=submit]').click();
+    await page.locator('#count').filter({ hasText: /^0 个结果$/ }).waitFor();
+  }
+  await page.locator('#duty-form [name=poles]').selectOption('');
 
   await page.locator('#duty-form select[name=family]').selectOption('WPP');
   await page.locator('#duty-form [name=flow]').fill('60');

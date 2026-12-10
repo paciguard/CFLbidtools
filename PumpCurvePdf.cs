@@ -242,23 +242,25 @@ internal static class PumpCurvePdf
                 d.Poles is int poles ? locale.Poles(poles) : null),
             Row("Speed, rated", "额定转速", F(p.Rpm, "rpm")), Row("Hydraulic group", "水力组", locale.Group(p.Group)),
             Row("Clearance", "间隙类型", locale.CatalogValue(p.Clearance)),
-            Row("Impeller diameter, rated", "额定叶轮直径", Diameter(p.Diameter)),
+            p.CompanionDiameter is double companion
+                ? Row("Rated diameter pair", "额定组合直径", usFirst
+                    ? $"{F(p.Diameter / 25.4)} × {F(companion / 25.4, "in")} / {F(p.Diameter)} × {F(companion, "mm")}"
+                    : $"{F(p.Diameter)} × {F(companion, "mm")} / {F(p.Diameter / 25.4)} × {F(companion / 25.4, "in")}")
+                : Row("Impeller diameter, rated", "额定叶轮直径", Diameter(p.Diameter)),
             Row("Impeller diameter, maximum", "最大叶轮直径", Diameter(p.MaxDiameter)),
             Row("Impeller diameter, minimum", "最小叶轮直径", Diameter(p.MinDiameter)),
             .. (p.TrimHeadAllowancePercent is double allowance
                 ? new[] { Row("Trim head allowance", "切割扬程下调", F(allowance, "%")) } : []),
-            p.RatingOverride?.Efficiency != null ? Row("Efficiency (manual)", "效率（手动）", F(p.Efficiency, "%")) :
-                p.TrimPerformanceEstimated ? Row("Efficiency (est.)", "效率（估算）", F(p.Efficiency, "%")) :
-                    Row("Efficiency", "效率", F(p.Efficiency, "%")),
-            p.RatingOverride?.Npshr != null ? Row("NPSH required (manual)", "必需汽蚀余量（手动）", Head(p.Npshr)) :
-                p.NpshrSource == PdfTrimCurves.AffinityEstimatedNpshr
-                    ? Row("NPSH required (affinity est.)", "必需汽蚀余量（相似定律估算）", Head(p.Npshr)) :
-                p.NpshrSource == "pdf-shared" ? Row("NPSH required (shared PDF trace)", "必需汽蚀余量（共用原图曲线）", Head(p.Npshr)) :
-                p.SourceRpm.HasValue || r.ViscosityCst is > 1 ? Row("NPSH required (est.)", "必需汽蚀余量（估算）", Head(p.Npshr)) :
-                    Row("NPSH required", "必需汽蚀余量", Head(p.Npshr)),
+            Row("Efficiency", "效率", F(p.Efficiency, "%")),
+            Row("NPSH required", "必需汽蚀余量", Head(p.Npshr)),
             Row("NPSH margin required", "要求汽蚀余量裕度"), Row("Impeller suction", "叶轮吸入形式", locale.CatalogValue(p.Suction)),
-            Row("Ns / Nss (rated BEP est.)", "比转速 / 吸入比转速（BEP 估算）", ns),
-            Row("MCSF (curve estimate)", "最小连续稳定流量（估算）", Flow(r.McsfFlow)),
+            Row("Ns / Nss", "比转速 / 吸入比转速", ns),
+            r.ManualWaterMinimumFlow is double waterMinimum
+                ? (r.McsfFlow.HasValue ? Row("MCSF (water curve)", "最小连续稳定流量（水曲线）", Flow(waterMinimum))
+                    : Row("Minimum continuous flow (water curve)", "最小连续流量（水曲线）", Flow(waterMinimum)))
+                : r.NpshrStartReferenceFlow is double start
+                ? Row("NPSHr start flow (reference)", "NPSHr 起点流量（参考）", Flow(start))
+                : Row("MCSF", "最小连续稳定流量", Flow(r.McsfFlow)),
             Row("Shutoff head (rated)", "额定叶轮关死扬程", Head(r.ShutoffHead)),
             Row("Head rise to shutoff", "关死扬程升幅", p.Head > 0 ? F((r.ShutoffHead / p.Head - 1) * 100, "%") : null),
             Row("Flow, best efficiency point", "最佳效率点流量", Flow(r.BepFlow)),
@@ -290,9 +292,7 @@ internal static class PumpCurvePdf
             Row("Driver sizing specification", "驱动机选型依据", p.MotorKw != null ? locale.T("Rated shaft power", "额定轴功率") : null),
             Row("Margin over specification", "功率裕量", p.MotorKw != null ? F(r.MotorMargin, "%") : null),
             Row("Service factor", "使用系数"), Row("Power, hydraulic", "水力功率", Power(r.HydraulicPower)),
-            p.TrimPerformanceEstimated && p.RatingOverride?.Efficiency == null
-                ? Row("Shaft power, rated (est.)", "额定轴功率（估算）", Power(p.Power))
-                : Row("Shaft power, rated", "额定轴功率", Power(p.Power)),
+            Row("Shaft power, rated", "额定轴功率", Power(p.Power)),
             Row("Power, max, rated diameter", "额定叶轮最大功率", Power(r.PeakPower)),
             Row("Minimum recommended motor", "最小推荐电机功率", Power(p.MotorKw)), Row("Safety power", "安全功率")
         };

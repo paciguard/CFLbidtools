@@ -1,20 +1,15 @@
-import { updateProjectFolder } from './project-folder.js';
+import './submission-sheet.js';
 
 const $ = selector => document.querySelector(selector);
 const section = $('#batch-handoff');
 const form = $('#batch-models');
 const status = $('#batch-handoff-status');
-const dialog = $('#batch-settings');
-const controls = $('#batch-settings-fields');
-const settingStatus = $('#batch-settings-status');
 let batch;
 let version = 0;
 let busy = false;
 let models = [];
-let request;
 
 export async function loadBatchHandoff(api) {
-  request = api;
   const current = ++version;
   try { batch = JSON.parse(sessionStorage.getItem('cfl.selectedBatch')); } catch { batch = null; }
   section.hidden = !batch?.items?.length;
@@ -73,116 +68,4 @@ $('#create-batch').onclick = () => {
   window.dispatchEvent(new CustomEvent('cfl-new-from-batch', {
     detail: { ...batch, items: selected }
   }));
-};
-
-let edits = [];
-let reviews = [];
-$('#open-batch-settings').onclick = async () => {
-  $('#open-batch-settings').disabled = true;
-  try {
-    const rows = await request('batch-parameters', {});
-    controls.replaceChildren();
-    edits = [];
-    reviews = [];
-    for (const row of rows) {
-      const panel = document.createElement('fieldset');
-      const legend = document.createElement('legend');
-      legend.textContent = [row.tag, row.model].filter(Boolean).join(' · ') || '设备 ' + (row.row + 1);
-      panel.append(legend);
-      let confirmation;
-      if (row.review) {
-        if (row.proposalNotes?.length) {
-          const source = document.createElement('details');
-          const summary = document.createElement('summary');
-          summary.textContent = '原表参数';
-          const notes = document.createElement('ul');
-          for (const value of row.proposalNotes.filter(Boolean)) {
-            const note = document.createElement('li');
-            note.textContent = value;
-            notes.append(note);
-          }
-          source.append(summary, notes);
-          panel.append(source);
-        }
-        confirmation = document.createElement('input');
-        confirmation.type = 'checkbox';
-        confirmation.checked = row.review === 'confirmed';
-        reviews.push({ row: row.row, original: confirmation.checked, input: confirmation });
-      }
-      const seen = new Set();
-      for (const [group, { title, fields }] of Object.entries(row.forms)) {
-        const block = document.createElement('div');
-        block.className = 'batch-parameter-group';
-        block.dataset.group = group;
-        const heading = document.createElement('h3');
-        heading.textContent = title;
-        block.append(heading);
-        for (const field of fields) {
-          const key = field.sheet + '!' + field.address;
-          if (field.readOnly || seen.has(key)) continue;
-          seen.add(key);
-          const label = document.createElement('label');
-          label.textContent = field.label;
-          const input = document.createElement(field.strictChoices ? 'select' : 'input');
-          input.setAttribute('aria-label', field.label);
-          if (field.strictChoices) {
-            input.add(new Option('请选择', ''));
-            for (const choice of new Set([...field.choices, field.value].filter(Boolean))) input.add(new Option(choice));
-          } else if (field.choices.length) {
-            const options = document.createElement('datalist');
-            options.id = 'batch-options-' + edits.length;
-            for (const choice of field.choices) options.append(new Option(choice));
-            input.setAttribute('list', options.id);
-            label.append(options);
-          }
-          input.value = field.value;
-          if (confirmation) input.addEventListener('input', () => confirmation.checked = false);
-          label.append(input);
-          block.append(label);
-          edits.push({ row: row.row, group, field, input });
-        }
-        if (block.childElementCount > 1) panel.append(block);
-      }
-      if (confirmation) {
-        const label = document.createElement('label');
-        label.className = 'batch-include';
-        label.append(confirmation, '已核对此设备的图纸参数');
-        panel.append(label);
-      }
-      controls.append(panel);
-    }
-    settingStatus.textContent = '';
-    dialog.showModal();
-  } catch (error) {
-    $('#batch-settings-note').textContent = error.message;
-  } finally { $('#open-batch-settings').disabled = false; }
-};
-$('#close-batch-settings').onclick = () => dialog.close();
-$('#batch-settings-form').onsubmit = async event => {
-  event.preventDefault();
-  const submit = $('#save-batch-settings');
-  if (submit.disabled) return;
-  const grouped = new Map();
-  for (const { row, group, field, input } of edits) {
-    if (input.value === field.value) continue;
-    const key = group + row;
-    if (!grouped.has(key)) grouped.set(key, { group, row, changes: [] });
-    grouped.get(key).changes.push({ sheet: field.sheet, address: field.address, value: input.value });
-  }
-  const edited = new Set([...grouped.values()].map(item => item.row));
-  for (const { row, original, input } of reviews) {
-    if (input.checked === original && !edited.has(row)) continue;
-    grouped.set('review' + row, { group: 'review', row, changes: [
-      { sheet: 'CFL-App', address: 'I' + (21 + row), value: input.checked ? 'confirmed' : 'pending' }
-    ] });
-  }
-  if (!grouped.size) { dialog.close(); return; }
-  submit.disabled = true;
-  try {
-    const state = await request('save-batch', [...grouped.values()]);
-    await updateProjectFolder(state);
-    window.dispatchEvent(new CustomEvent('cfl-project-updated', { detail: state }));
-    dialog.close();
-  } catch (error) { settingStatus.textContent = error.message; }
-  finally { submit.disabled = false; }
 };
