@@ -36,7 +36,7 @@ nav a:hover,nav a[aria-current=page]{color:#06565e;background:var(--pale)}
 #open-submission{margin-left:auto;white-space:nowrap}
 .section-heading span,.panel-heading>span{color:var(--muted);font-size:12px}
 #duty-form{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px 12px;align-items:end}
-.duty-temperature-input{display:grid;grid-template-columns:minmax(0,1fr) 64px;gap:6px}
+.duty-value-unit{display:grid;grid-template-columns:minmax(0,1fr) 64px;gap:6px}
 #x-subtype-label:not([hidden]) ~ button[type=submit]{grid-column:-2 / -1}
 .project-details{margin-bottom:12px;padding:9px 0;border-block:1px solid var(--line)}
 .project-folder-controls{display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;margin-top:10px;overflow-wrap:anywhere}

@@ -602,6 +602,7 @@ async function downloadExport(response, fallback) {
   const disposition = response.headers.get('Content-Disposition') ?? '';
   const utf8 = disposition.match(/filename\*=UTF-8''([^;]+)/i);
   const name = utf8 ? decodeURIComponent(utf8[1]) : disposition.match(/filename="?([^";]+)"?/i)?.[1] ?? fallback;
+  if (!name) throw new Error('未收到导出的 PDF 文件名，请重试。');
   return { name, blob: await response.blob() };
 }
 
@@ -657,7 +658,7 @@ async function exportCurves(items, count, { chooseFolder = false } = {}) {
     const failed = [];
     for (const item of items) {
       try {
-        const file = await downloadExport(await exportRequest('/api/pumps/export-pdf', item), pdfVariant('Curve', clean) + '.pdf');
+        const file = await downloadExport(await exportRequest('/api/pumps/export-pdf', item));
         if (directory) {
           try {
             const name = await savePdf(directory, file.name.replace(/\.pdf$/i, ''), file.blob,

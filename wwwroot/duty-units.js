@@ -9,6 +9,7 @@ const sharedMeasure = { secondaryFlow: 'flow', npsha: 'head' };
 const storageKey = 'cfl.dutyUnits';
 const densityStorageKey = 'cfl.densityUnit';
 const temperatureStorageKey = 'cfl.temperatureUnit';
+const viscosityStorageKey = 'cfl.viscosityUnit';
 const displayValue = value => String(Number(value.toPrecision(10)));
 const reportNumber = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 });
 
@@ -16,12 +17,15 @@ export function mountDutyUnits(form) {
   const select = form.querySelector('#duty-units');
   const densitySelect = form.querySelector('#density-unit');
   const temperatureSelect = form.querySelector('#temperature-unit');
+  const viscositySelect = form.querySelector('#viscosity-unit');
   const inputs = form.elements;
   const minimum = Object.fromEntries(fields.filter(name => inputs[name].min !== '').map(name => [name, Number(inputs[name].min)]));
   const written = new Map();
   let system = 'metric';
   let densitySystem = 'metric';
   let temperatureSystem = 'metric';
+  let viscosityUnit = localStorage.getItem(viscosityStorageKey) === 'cSt' ? 'cSt' : 'cP';
+  viscositySelect.value = viscosityUnit;
   const measure = name => units[name === 'temperature' ? temperatureSystem : name === 'density' ? densitySystem : system]
     [sharedMeasure[name] ?? name];
   const fromMetric = (name, value) => {
@@ -29,7 +33,7 @@ export function mountDutyUnits(form) {
     return value / factor + offset;
   };
 
-  function read() {
+  function readUnits() {
     return Object.fromEntries(fields.map(name => {
       const input = inputs[name];
       const previous = written.get(name);
@@ -40,7 +44,7 @@ export function mountDutyUnits(form) {
     }));
   }
 
-  function write(duty) {
+  function writeUnits(duty) {
     for (const name of fields) {
       const metric = duty[name] ?? null;
       const input = inputs[name];
@@ -50,8 +54,35 @@ export function mountDutyUnits(form) {
     }
   }
 
+  // The API and saved duties store dynamic viscosity in cP; density here is always kg/m³.
+  function readCp(density) {
+    const input = inputs.viscosityCp;
+    if (!input.value) return null;
+    const previous = written.get('viscosityCp');
+    if (input.value === previous?.display && (viscosityUnit === 'cP' || previous.density === density))
+      return previous.cp;
+    if (viscosityUnit === 'cP') return input.valueAsNumber;
+    return density > 0 ? input.valueAsNumber * density / 1000 : null;
+  }
+
+  function writeCp(cp, density) {
+    const value = viscosityUnit === 'cP' || cp == null ? cp : density > 0 ? cp * 1000 / density : null;
+    inputs.viscosityCp.value = value == null ? '' : displayValue(value);
+    written.set('viscosityCp', { display: inputs.viscosityCp.value, cp, density });
+  }
+
+  function read() {
+    const duty = readUnits();
+    return { ...duty, viscosityCp: readCp(duty.density) };
+  }
+
+  function write(duty) {
+    writeUnits(duty);
+    writeCp(duty.viscosityCp, duty.density);
+  }
+
   function show(next, nextDensity, nextTemperature) {
-    const duty = read();
+    const duty = readUnits();
     system = next === 'us' ? 'us' : 'metric';
     densitySystem = nextDensity === 'us' ? 'us' : 'metric';
     temperatureSystem = nextTemperature === 'us' ? 'us' : 'metric';
@@ -63,7 +94,7 @@ export function mountDutyUnits(form) {
       if (unitLabel) unitLabel.textContent = measure(name)[0];
       if (Object.hasOwn(minimum, name)) inputs[name].min = displayValue(fromMetric(name, minimum[name]));
     }
-    write(duty);
+    writeUnits(duty);
   }
 
   show(localStorage.getItem(storageKey), localStorage.getItem(densityStorageKey), localStorage.getItem(temperatureStorageKey));
@@ -78,6 +109,17 @@ export function mountDutyUnits(form) {
   temperatureSelect.addEventListener('change', () => {
     show(system, densitySystem, temperatureSelect.value);
     localStorage.setItem(temperatureStorageKey, temperatureSystem);
+  });
+  viscositySelect.addEventListener('change', () => {
+    if (inputs.viscosityCp.value && !inputs.density.reportValidity()) {
+      viscositySelect.value = viscosityUnit;
+      return;
+    }
+    const density = readUnits().density;
+    const cp = readCp(density);
+    viscosityUnit = viscositySelect.value;
+    writeCp(cp, density);
+    localStorage.setItem(viscosityStorageKey, viscosityUnit);
   });
   return { read, write, format(name, value) {
     return reportNumber.format(fromMetric(name, value)) + ' ' + measure(name)[0];

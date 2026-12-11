@@ -140,9 +140,14 @@ try {
     drawingModel: 'CFL100-300', project: 'Web test',
     tag: 'Test-01', service: 'Test service', quantity: '1', material: 'S-5'
   })) await desktop.locator('#submission-details-form [name=' + name + ']').fill(value);
-  const singleCurve = 'Curve_Test-01_Test service_XE50-200_2950RPM_V0.pdf';
+  const savedCurve = async stem => {
+    const pattern = new RegExp(stem + '_EN_\\d{4}(?:-\\d{2}){5}\\.pdf$');
+    const status = desktop.locator('#selection-folder-status').filter({ hasText: pattern });
+    await status.waitFor();
+    return (await status.innerText()).match(pattern)[0];
+  };
   await desktop.locator('#export-curve').click();
-  await desktop.locator('#selection-folder-status').getByText(singleCurve, { exact: false }).waitFor();
+  const singleCurve = await savedCurve('Curve_Test-01_Test service_XE50-200_2950RPM_V0');
   const xPdf = await desktop.evaluate(async name => {
     const project = await (await navigator.storage.getDirectory()).getDirectoryHandle('CFL Test PDFs');
     const file = await (await project.getFileHandle(name)).getFile();
@@ -359,24 +364,24 @@ try {
   await printCurve('CZ-Curve-Report.pdf');
   await verifyMarkers(desktop);
   await desktop.locator('#export-curve').click();
-  await desktop.locator('#selection-folder-status').getByText('Curve/Curve_CZ-01_Test service_XC50-200_2950RPM_V0.pdf', { exact: false }).waitFor();
-  const directPdf = await desktop.evaluate(async () => {
+  const directName = await savedCurve('Curve_CZ-01_Test service_XC50-200_2950RPM_V0');
+  const directPdf = await desktop.evaluate(async name => {
     const root = await navigator.storage.getDirectory();
     const directory = await (await root.getDirectoryHandle('CFL Test PDFs')).getDirectoryHandle('Curve');
-    const file = await (await directory.getFileHandle('Curve_CZ-01_Test service_XC50-200_2950RPM_V0.pdf')).getFile();
+    const file = await (await directory.getFileHandle(name)).getFile();
     return new Promise(resolve => {
       const reader = new FileReader();
       reader.onload = () => resolve(reader.result.split(',')[1]);
       reader.readAsDataURL(file);
     });
-  });
+  }, directName);
   await writeFile(new URL('direct-curve.pdf', out), Buffer.from(directPdf, 'base64'));
   assert.equal((await savedPdfs('Curve')).length, 1);
   const withoutDetails = await desktop.request.post(url + '/api/pumps/export-pdf', {
     ...request, data: { duty: { flow: 35, head: 55, family: 'XC' }, index: 0 }
   });
   assert.ok(withoutDetails.ok());
-  assert.match(withoutDetails.headers()['content-disposition'], /Curve_XC50-200_2950RPM_V0\.pdf/);
+  assert.match(withoutDetails.headers()['content-disposition'], /Curve_XC50-200_2950RPM_V0_EN_\d{4}(?:-\d{2}){5}\.pdf/);
   await desktop.locator('#open-submission').click();
   await docs.locator('#transfer-model option[value=CZ50-200]').waitFor({state:'attached'});
   await docs.locator('#new-from-pump').click();
@@ -525,9 +530,8 @@ try {
   await desktop.locator('#submission-details-form [name=tag]').fill('');
   await desktop.locator('#submission-details-form [name=service]').fill('');
   await desktop.locator('#submission-details-form [name=plannedItems]').fill('1');
-  const aName = 'Curve_A23-40_2980RPM_V0.pdf';
   await desktop.locator('#export-curve').click();
-  await desktop.locator('#selection-folder-status').getByText(aName, { exact: false }).waitFor();
+  const aName = await savedCurve('Curve_A23-40_2980RPM_V0');
   const aPdf = await desktop.evaluate(async name => {
     const folder = await (await navigator.storage.getDirectory()).getDirectoryHandle('CFL Test PDFs');
     const file = await (await folder.getFileHandle(name)).getFile();

@@ -103,14 +103,20 @@
         <label>扬程 <span id="duty-head-unit">m</span><input name="head" type="number" min=".0001" step="any" value="55" required></label>
         <label>介质密度 <span id="duty-density-unit">kg/m³</span><input name="density" type="number" min=".01" step="any" value="1000" required></label>
         <label>介质密度单位<select id="density-unit"><option value="metric">kg/m³</option><option value="us">lb/ft³</option></select></label>
-        <label>介质黏度 <span>cP</span><input name="viscosityCp" type="number" min=".000001" step="any" placeholder="按水计算"></label>
+        <div>
+          <label for="duty-viscosity">介质黏度</label>
+          <div class="duty-value-unit">
+            <input id="duty-viscosity" name="viscosityCp" type="number" min=".000001" step="any" placeholder="按水计算">
+            <select id="viscosity-unit" aria-label="介质黏度单位"><option value="cP">cP</option><option value="cSt">cSt</option></select>
+          </div>
+        </div>
         <label>有效汽蚀余量 <span id="duty-npsha-unit">m</span><input name="npsha" type="number" min="0" step="any" placeholder="不限"></label>
         <label>电源频率 <select name="hz"><option value="50">50 Hz</option><option value="60">60 Hz</option></select></label>
         <label>指定转速 <span>rpm</span><input name="rpm" type="number" min="1" max="100000" step="1" placeholder="不限"></label>
         <label>电机极数 <select name="poles"><option value="">不限</option><option>2</option><option>4</option><option>6</option><option>8</option><option>10</option><option>12</option></select></label>
         <div>
           <label for="duty-temperature">介质温度</label>
-          <div class="duty-temperature-input">
+          <div class="duty-value-unit">
             <input id="duty-temperature" name="temperature" type="number" step="any" placeholder="不限">
             <select id="temperature-unit" aria-label="介质温度单位"><option value="metric">°C</option><option value="us">°F</option></select>
           </div>

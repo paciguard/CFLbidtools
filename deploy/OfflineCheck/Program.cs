@@ -37,6 +37,19 @@ Task<object> Call(string path, object? data = null, bool save = false) =>
     routes.Dispatch("/api/" + path, JsonSerializer.SerializeToElement(data, json), save);
 Task<object> Submit(string command, object? data = null) => Call("submissions/command/" + command, data);
 
+if (args.Contains("--pdf-names"))
+{
+    var item = new CurvePdfRequest(new PumpRequest(35,55,Family:"XC"), 0, null, Language:"zh-CN", Clean:true);
+    using var package = PumpWorkbench.ExportPdfBatch([item, item, item with { Language="en", Clean=false }]);
+    using var zip = new ZipArchive(package.Content);
+    var hit = new PumpWorkbench().Search(item.Duty).Single(p => p.Index == item.Index);
+    var stem = $"Curve/Curve_{hit.ModelSeries}{hit.Size}_{hit.Rpm}RPM_V0";
+    Check(PdfNamed(zip.Entries[0].FullName, stem + "_Clean", "CN") &&
+        PdfNamed(zip.Entries[1].FullName, stem + "_Clean (2)", "CN") &&
+        PdfNamed(zip.Entries[2].FullName, stem, "EN"), "Incorrect batch curve PDF suffix.");
+    Console.WriteLine(string.Join(Environment.NewLine, zip.Entries.Select(e => e.FullName)));
+    return;
+}
 if (args.Length == 2 && args[1] == "--msd")
 {
     CheckMsd();
@@ -533,7 +546,7 @@ var zReferencePlot = PumpWorkbench.BuildReport(new(zReferenceDuty, zReference.In
 Check(zReferencePlot.Pump == zReference && zReferencePlot.Plots[0].Subtitle.Contains("2975 rpm"),
     "The exported curve must use the same reference speed as the selected result.");
 using (var zReferencePdf = PumpWorkbench.CreateCurvePdf(new(zReferenceDuty, zReference.Index, null)))
-    Check(IsPdf(zReferencePdf) && zReferencePdf.Name == "Curve_XA100-250_2975RPM_V0.pdf",
+    Check(IsPdf(zReferencePdf) && PdfNamed(zReferencePdf.Name, "Curve_XA100-250_2975RPM_V0"),
         "The reference-speed curve did not export at its selected speed.");
 var z80Duty = zReferenceDuty with { Flow = 95, Head = 90, Size = "80-250" };
 var z80Hit = ((PumpHit[])await Call("pumps/search", z80Duty)).Single();
@@ -549,7 +562,7 @@ foreach (var restrictedZ80 in new[] { z80Duty with { Rpm = 2950 }, z80Duty with 
     Check(((PumpHit[])await Call("pumps/search", restrictedZ80)).Length == 0,
         "The X/Z 80-250 reference speed must not bypass head, fixed speed, motor poles, or NPSH checks.");
 using (var z80Pdf = PumpWorkbench.CreateCurvePdf(new(z80Duty, z80Hit.Index, null)))
-    Check(IsPdf(z80Pdf) && z80Pdf.Name == "Curve_XA80-250_2975RPM_V0.pdf",
+    Check(IsPdf(z80Pdf) && PdfNamed(z80Pdf.Name, "Curve_XA80-250_2975RPM_V0"),
         "The X/Z 80-250 curve did not export at 2975 rpm.");
 var lowFlowReport = JsonSerializer.SerializeToElement(bb2Workbench.Curves(new(lowFlowDuty, lowFlowHit.Index)), json);
 Check(lowFlowReport.GetProperty("report").GetProperty("mcsfFlow").GetDouble() is > 4.35 and < 4.5 &&
@@ -1346,7 +1359,7 @@ foreach (var (family, curve, size, rpm, flow, head) in new[]
     var chart = JsonSerializer.SerializeToElement(await Call("pumps/curves", new { duty = importDuty, index = hit.Index }), json);
     Check(chart.GetProperty("printPlots")[0].GetString()!.Contains(curve), "The original AHLSTAR curve number is missing from the plot.");
     using var pdf = (WorkbenchDownload)await Call("pumps/export-pdf", new { duty = importDuty, index = hit.Index }, save: true);
-    Check(IsPdf(pdf) && pdf.Name == $"Curve_{family}{size}_{rpm}RPM_V0.pdf", "The AHLSTAR report did not preserve the pump size.");
+    Check(IsPdf(pdf) && PdfNamed(pdf.Name, $"Curve_{family}{size}_{rpm}RPM_V0"), "The AHLSTAR report did not preserve the pump size.");
     Check(((PumpHit[])await Call("pumps/search", importDuty with { Rpm = rpm + 10 })).All(p => p.Curve != curve),
         "A bulk import incorrectly allowed an unpublished speed.");
 }
@@ -1409,7 +1422,7 @@ var app330Chart = JsonSerializer.SerializeToElement(await Call("pumps/curves", n
 Check(app330Chart.GetProperty("printPlots")[1].GetString()!.Contains("Affinity estimate"),
     "The report curve did not warn about estimated NPSHr.");
 using (var app330Pdf = (WorkbenchDownload)await Call("pumps/export-pdf", new { duty = app330Duty, index = app330Hit.Index }, save: true))
-    Check(IsPdf(app330Pdf) && app330Pdf.Name == "Curve_APP33-100_1470RPM_V0.pdf", "The estimated APP trim did not export.");
+    Check(IsPdf(app330Pdf) && PdfNamed(app330Pdf.Name, "Curve_APP33-100_1470RPM_V0"), "The estimated APP trim did not export.");
 
 var sourceShape = new HydcalcCurve();
 int available33100Trims = 0;
@@ -1472,7 +1485,7 @@ Check(aHeadPlot.Contains("K50551") && aHeadPlot.Contains("Rated D=308.8 mm") &&
     aPlots.GetProperty("report").GetProperty("shutoffHead").ValueKind == JsonValueKind.Null,
     "A23-40 must identify the estimated data and omit unverified shutoff and MCSF values.");
 using (var aPdf = (WorkbenchDownload)await Call("pumps/export-pdf", new { duty = aDuty, index = 0 }, save: true))
-    Check(IsPdf(aPdf) && aPdf.Name == "Curve_A23-40_2980RPM_V0.pdf", "A23-40 curve PDF export failed.");
+    Check(IsPdf(aPdf) && PdfNamed(aPdf.Name, "Curve_A23-40_2980RPM_V0"), "A23-40 curve PDF export failed.");
 var screenshotDuty = new PumpRequest(42, 150, Rpm: 2980, Family: "A");
 var screenshot = JsonSerializer.SerializeToElement(await Call("pumps/curves", new { duty = screenshotDuty, index = 0 }), json);
 Check(Math.Abs(screenshot.GetProperty("pump").GetProperty("npshr").GetDouble() - 1.87303648) < 1e-7 &&
@@ -1543,7 +1556,7 @@ var variantCurves = JsonSerializer.SerializeToElement(await Call("pumps/curves",
 Check(variantCurves.GetProperty("printPlots")[0].GetString()!.Contains("XGP 50-200"),
     "The printable plot omitted the X subtype.");
 using (var variantPdf = (WorkbenchDownload)await Call("pumps/export-pdf", new { duty = variantDuty, index = xIndex }, save: true))
-    Check(IsPdf(variantPdf) && variantPdf.Name == "Curve_XGP50-200_2950RPM_V0.pdf", "The curve PDF filename omitted the X subtype.");
+    Check(IsPdf(variantPdf) && PdfNamed(variantPdf.Name, "Curve_XGP50-200_2950RPM_V0"), "The curve PDF filename omitted the X subtype.");
 Check(((string[])await Submit("pump-models", new { duty = variantDuty, index = xIndex })).Contains("ZE50-2200"),
     "An X subtype must use the original ZTools hydraulic-model mapping.");
 var unavailable = new Dictionary<string, int> { ["BKC"] = 42, ["CAP8"] = 71, ["HZZ"] = 14, ["MSE"] = 7 };
@@ -1660,7 +1673,7 @@ foreach (var (units, language) in new[] { ("us", "zh"), ("us", "en"), ("metric",
 {
     using var sample = (WorkbenchDownload)await Call("pumps/export-pdf",
         new { duty, index, units, language }, save: true);
-    Check(IsPdf(sample), $"Missing {language}/{units} performance curve PDF.");
+    Check(IsPdf(sample) && PdfNamed(sample.Name, "Curve_XC50-200_2950RPM_V0", language == "en" ? "EN" : "CN"), $"Missing {language}/{units} performance curve PDF.");
     sample.Content.Position = 0;
     using var destination = File.Create(Path.Combine(axisSamples, $"Curve-{units}-{language}.pdf"));
     sample.Content.CopyTo(destination);
@@ -1677,7 +1690,7 @@ foreach (var (units, language) in new[] { ("metric", "en"), ("us", "zh") })
 using (var curve = (WorkbenchDownload)await Call("pumps/export-pdf", new { duty, index }, save: true))
 using (var cleanCurve = (WorkbenchDownload)await Call("pumps/export-pdf", new { duty, index, clean = true }, save: true))
 {
-    Check(IsPdf(curve) && curve.Name == "Curve_XC50-200_2950RPM_V0.pdf", "Missing named curve PDF.");
+    Check(IsPdf(curve) && PdfNamed(curve.Name, "Curve_XC50-200_2950RPM_V0"), "Missing named curve PDF.");
     CheckCleanPdf(curve, cleanCurve, directory, removedImages: 2);
 }
 foreach (bool clean in new[] { false, true })
@@ -1691,12 +1704,13 @@ foreach (bool clean in new[] { false, true })
 using (var package = (WorkbenchDownload)await Call("pumps/export-batch", new[] { new { duty, index }, new { duty, index } }, save: true))
 using (var zip = new ZipArchive(package.Content, ZipArchiveMode.Read))
     Check(zip.Entries.Count == 2 && zip.Entries.All(entry => entry.FullName.StartsWith("Curve/")) &&
-        zip.Entries.Select(entry => entry.FullName).Distinct().Count() == 2, "Missing batch curves.");
+        PdfNamed(zip.Entries[0].Name, "Curve_XC50-200_2950RPM_V0") &&
+        PdfNamed(zip.Entries[1].Name, "Curve_XC50-200_2950RPM_V0 (2)"), "Missing batch curves.");
 using (var package = (WorkbenchDownload)await Call("pumps/export-batch",
     new[] { new { duty, index, clean = true } }, save: true))
 using (var zip = new ZipArchive(package.Content, ZipArchiveMode.Read))
     Check(package.Name == "Curves_V0_Clean.zip" &&
-        zip.Entries.Single().FullName == "Curve/Curve_XC50-200_2950RPM_V0_Clean.pdf", "Missing clean curve ZIP.");
+        PdfNamed(zip.Entries.Single().FullName, "Curve/Curve_XC50-200_2950RPM_V0_Clean"), "Missing clean curve ZIP.");
 
 var models = (string[])await Submit("pump-models", new { duty, index });
 const string model = "CZ50-200";
@@ -2011,12 +2025,22 @@ static void SaveRisenSample(WorkbenchDownload file, string directory)
     file.Content.CopyTo(sample);
 }
 
+static bool PdfNamed(string name, string stem, string language = "EN")
+{
+    string prefix = stem + "_" + language + "_";
+    return name.StartsWith(prefix, StringComparison.Ordinal) && name.EndsWith(".pdf", StringComparison.Ordinal) &&
+        DateTime.TryParseExact(name[prefix.Length..^4], "yyyy-MM-dd-HH-mm-ss",
+            System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out _);
+}
+
 static void CheckCleanPdf(WorkbenchDownload standard, WorkbenchDownload clean, string directory, int removedImages = 1)
 {
     int CountResources(PdfSharp.Pdf.PdfPage page, string key) =>
         page.Elements.GetDictionary("/Resources")?.Elements.GetDictionary(key)?.Elements.Count ?? 0;
 
-    Check(IsPdf(clean) && clean.Name == Path.GetFileNameWithoutExtension(standard.Name) + "_Clean.pdf",
+    Check(IsPdf(clean) && (standard.Name.StartsWith("Curve_", StringComparison.Ordinal)
+        ? PdfNamed(clean.Name, standard.Name[..standard.Name.LastIndexOf("_EN_", StringComparison.Ordinal)] + "_Clean")
+        : clean.Name == Path.GetFileNameWithoutExtension(standard.Name) + "_Clean.pdf"),
         "The clean PDF filename did not preserve the original revision.");
     standard.Content.Position = clean.Content.Position = 0;
     using (var original = PdfSharp.Pdf.IO.PdfReader.Open(standard.Content, PdfSharp.Pdf.IO.PdfDocumentOpenMode.Import))

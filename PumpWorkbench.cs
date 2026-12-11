@@ -442,14 +442,12 @@ public sealed class PumpWorkbench
         using (var zip = new ZipArchive(output, ZipArchiveMode.Create, leaveOpen: true))
         {
             var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var exportedAt = DateTime.Now;
             foreach (var request in requests)
             {
                 cancellation.ThrowIfCancellationRequested();
-                using var document = CreateCurvePdf(request);
-                string stem = "Curve/" + Path.GetFileNameWithoutExtension(document.Name);
-                string path = stem + ".pdf";
-                for (int suffix = 2; !used.Add(path); suffix++) path = stem + $" ({suffix}).pdf";
-                using var entry = zip.CreateEntry(path).Open();
+                using var document = CreateCurvePdf(request, exportedAt, used);
+                using var entry = zip.CreateEntry("Curve/" + document.Name).Open();
                 document.Content.CopyTo(entry);
             }
         }
@@ -457,13 +455,19 @@ public sealed class PumpWorkbench
         return new(name + ".zip", "application/zip", new MemoryStream(output.ToArray(), writable: false));
     }
 
-    internal static WorkbenchDownload CreateCurvePdf(CurvePdfRequest request)
+    internal static WorkbenchDownload CreateCurvePdf(CurvePdfRequest request) => CreateCurvePdf(request, DateTime.Now, null);
+
+    private static WorkbenchDownload CreateCurvePdf(CurvePdfRequest request, DateTime exportedAt, HashSet<string>? used)
     {
         var locale = new PumpCurvePdfLocale(request.Language);
         var (plots, pump, report) = BuildReport(new(request.Duty, request.Index,
             RatingOverride: request.RatingOverride, Units: request.Units, ShowPreferredRegion: request.ShowPreferredRegion));
         string name = ReportFileName.Curve(request.Details?.Tag, request.Details?.Service, pump.ModelSeries + pump.Size, pump.Rpm);
-        return new(ReportFileName.PdfVariant(name, request.Clean) + ".pdf", "application/pdf",
+        var stem = ReportFileName.PdfVariant(name, request.Clean);
+        var ending = "_" + locale.T("EN", "CN") + "_" + exportedAt.ToString("yyyy-MM-dd-HH-mm-ss", CultureInfo.InvariantCulture) + ".pdf";
+        var filename = stem + ending;
+        for (int i = 2; used != null && !used.Add(filename); i++) filename = stem + $" ({i})" + ending;
+        return new(filename, "application/pdf",
             new MemoryStream(PumpCurvePdf.Create(plots, pump, request.Duty, report, request.Details, locale,
                 request.Clean, usFirst: request.Units == "us"), writable: false));
     }

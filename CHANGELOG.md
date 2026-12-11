@@ -1,5 +1,11 @@
 # CFL Engineering Workbench version log
 
+## 1.2.21 | 2026-12-11 | 25
+
+- Curve PDF filenames now end in the document language (EN or CN) and local export time (yyyy-MM-dd-HH-mm-ss), including clean copies and batch exports. Bilingual GA, SEC and PID drawing filenames are unchanged.
+- Added density-aware cP and cSt viscosity entry, including support for density in lb/ft³. Existing duties still use cP internally and blank viscosity retains the water default.
+- Known limitation carried over from 1.2.20: GA configurations requiring the absent M12x220 template block cannot generate a drawing.
+
 ## 1.2.20 | 2026-12-11 | 24
 
 - Corrected the X 100-450 impeller range to 350-458 mm for selection, trim interpolation and curve reports. The 186 m3/h at 235 m duty remains at 414.82 mm. All 36 Z chart sizes passed the 2,950 rpm selection check.
@@ -8,6 +14,10 @@
 - Known limitation: GA drawing generation fails for configurations that require block `M12x220`, which is absent from the current template.
 
 ## Daily | 2026-12-11
+
+- Added language and export-time suffixes to individual and batch curve PDF filenames, preserving the suffix when names collide.
+
+- Added cP and cSt viscosity input on the pump-selection form. Unit changes preserve the liquid viscosity using the entered density (kg/m³ or lb/ft³); a blank viscosity still uses the water calculation.
 
 - Corrected the X 100-450 (XE, 2,950 rpm, OH_676) full impeller from 450 to 458 mm to match the confirmed 350-458 mm range. Selection, trim interpolation and report curves use the corrected diameter with the original hydraulic points.
 

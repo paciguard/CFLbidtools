@@ -37,9 +37,11 @@ export function storedFolder(key, replacement) {
 export async function savePdf(directory, name, blob, subfolder) {
   const target = subfolder ? await directory.getDirectoryHandle(subfolder, { create: true }) : directory;
   const base = name.replace(/[\\/:*?"<>|]/g, '_').replace(/[. ]+$/, '') || 'Drawing';
+  const suffix = base.startsWith('Curve_') ? base.match(/_(?:EN|CN)_\d{4}(?:-\d{2}){5}$/)?.[0] ?? '' : '';
+  const stem = base.slice(0, base.length - suffix.length);
   let destination;
   for (let index = 1; !destination; index++) {
-    const candidate = base + (index === 1 ? '' : ' (' + index + ')') + '.pdf';
+    const candidate = stem + (index === 1 ? '' : ' (' + index + ')') + suffix + '.pdf';
     try { await target.getFileHandle(candidate); }
     catch (error) {
       if (error.name === 'NotFoundError') destination = await target.getFileHandle(candidate, { create: true });

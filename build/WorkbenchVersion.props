@@ -1,7 +1,7 @@
 <Project>
   <PropertyGroup>
-    <CflVersion>1.2.20</CflVersion>
-    <CflBuildNumber>24</CflBuildNumber>
+    <CflVersion>1.2.21</CflVersion>
+    <CflBuildNumber>25</CflBuildNumber>
     <Version>$(CflVersion)</Version>
   </PropertyGroup>
 </Project>
