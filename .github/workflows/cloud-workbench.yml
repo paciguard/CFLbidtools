@@ -1,0 +1,19 @@
+name: Cloud workbench smoke test
+on:
+  push:
+    branches: [cloud/workbench-1.2.21]
+permissions:
+  contents: read
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - run: bash scripts/cloud-workbench.sh setup
+      - run: bash scripts/cloud-workbench.sh check

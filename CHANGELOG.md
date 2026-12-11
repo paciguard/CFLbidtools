@@ -15,6 +15,8 @@
 
 ## Daily | 2026-12-11
 
+- Added a Linux cloud development setup and smoke check for the web application. No application version change.
+
 - Added language and export-time suffixes to individual and batch curve PDF filenames, preserving the suffix when names collide.
 
 - Added cP and cSt viscosity input on the pump-selection form. Unit changes preserve the liquid viscosity using the entered density (kg/m³ or lb/ft³); a blank viscosity still uses the water calculation.
